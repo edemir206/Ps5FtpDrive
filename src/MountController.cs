@@ -89,14 +89,14 @@ namespace Ps5FtpDrive
             Unmount(log);
 
             // 1) o PS5 responde?
-            log("Testando " + ip + ":" + ftpPort.ToString(CultureInfo.InvariantCulture) + " ...");
+            log(string.Format(Strings.S.LogTesting, ip + ":" + ftpPort.ToString(CultureInfo.InvariantCulture)));
             if (!CanConnect(ip, ftpPort, 4000))
             {
                 throw new Exception(
-                    "O PS5 nao respondeu em " + ip + ":" + ftpPort.ToString(CultureInfo.InvariantCulture) + ".\n\n" +
-                    "Verifique se o console esta ligado, na mesma rede, e se o ftpsrv.elf esta rodando.");
+                    string.Format(Strings.S.ErrNoResponse, ip, ftpPort.ToString(CultureInfo.InvariantCulture)) +
+                    "\n\n" + Strings.S.ErrCheckConsole);
             }
-            log("PS5 respondeu.");
+            log(Strings.S.LogPs5Ok);
 
             // 2) dependencias
             Deps.EnsureRclone(log);
@@ -109,11 +109,11 @@ namespace Ps5FtpDrive
 
             // 3) letra livre
             string drive = PickDrive(drivePreference);
-            if (drive == null) throw new Exception("Nenhuma letra de unidade livre encontrada.");
+            if (drive == null) throw new Exception(Strings.S.ErrNoDrive);
 
             // 4) proxy local (corrige os codigos do ftpsrv)
             _proxy = FtpProxy.Start(ip, ftpPort, Settings.ProxyLog);
-            log("Tradutor FTP local na porta " + _proxy.LocalPort.ToString(CultureInfo.InvariantCulture) + ".");
+            log(string.Format(Strings.S.LogProxy, _proxy.LocalPort.ToString(CultureInfo.InvariantCulture)));
 
             // 5) configuracao do rclone apontando para o proxy
             WriteConf(Settings.RcloneConf, _proxy.LocalPort);
@@ -123,13 +123,13 @@ namespace Ps5FtpDrive
             string label = sub.Length == 0 ? "/" : "/" + sub;
 
             // 6) a pasta existe?
-            log("Verificando a pasta " + label + " ...");
+            log(string.Format(Strings.S.LogCheckingPath, label));
             string listError;
             if (!ListCheck(Settings.RcloneConf, remote, out listError))
             {
                 Cleanup();
                 throw new Exception(
-                    "A pasta " + label + " nao foi encontrada no PS5.\n\n" + listError);
+                    string.Format(Strings.S.ErrPathMissing, label) + "\n\n" + listError);
             }
 
             // 7) rclone mount
@@ -144,12 +144,12 @@ namespace Ps5FtpDrive
                 {
                     string tail = TailLog(Settings.MountLog, 12);
                     Cleanup();
-                    throw new Exception("O rclone encerrou ao montar.\n\n" + tail);
+                    throw new Exception(Strings.S.ErrRcloneExited + "\n\n" + tail);
                 }
                 if (Directory.Exists(drive + "\\"))
                 {
                     _drive = drive;
-                    log("Montado em " + drive + ".");
+                    log(string.Format(Strings.S.LogMounted, drive));
                     return drive;
                 }
                 Thread.Sleep(400);
@@ -157,7 +157,7 @@ namespace Ps5FtpDrive
 
             string tailTimeout = TailLog(Settings.MountLog, 12);
             Cleanup();
-            throw new Exception("Tempo esgotado esperando a unidade " + drive + ".\n\n" + tailTimeout);
+            throw new Exception(string.Format(Strings.S.ErrTimeoutDrive, drive) + "\n\n" + tailTimeout);
         }
 
         private Process StartRclone(string drive, string remote, string sub, Action<string> log)
@@ -200,7 +200,7 @@ namespace Ps5FtpDrive
             psi.CreateNoWindow = true;
             foreach (string a in args) psi.Arguments += Quote(a) + " ";
 
-            log("Iniciando rclone para " + drive + " ...");
+            log(string.Format(Strings.S.LogRcloneStart, drive));
             Process p = Process.Start(psi);
             JobObject.Add(p);
             return p;
@@ -219,7 +219,7 @@ namespace Ps5FtpDrive
         {
             if (_rclone != null && !_rclone.HasExited)
             {
-                log("Desmontando " + (_drive ?? "") + " ...");
+                log(string.Format(Strings.S.LogUnmountingDrive, _drive ?? ""));
                 try
                 {
                     ProcessStartInfo psi = new ProcessStartInfo(Settings.RcloneExe,
@@ -333,7 +333,7 @@ namespace Ps5FtpDrive
             {
                 string s = segment.Trim();
                 if (s.Length == 0 || s == ".") continue;
-                if (s == "..") throw new ArgumentException("O caminho nao pode conter '..'.");
+                if (s == "..") throw new ArgumentException(Strings.S.ErrBadPath);
                 parts.Add(s);
             }
             return string.Join("/", parts.ToArray());
@@ -359,13 +359,13 @@ namespace Ps5FtpDrive
                     if (!p.WaitForExit(20000))
                     {
                         try { p.Kill(); } catch { }
-                        error = "Tempo esgotado ao ler a pasta no PS5.";
+                        error = Strings.S.ErrTimeoutList;
                         return false;
                     }
                     if (p.ExitCode != 0)
                     {
                         error = stderr.Trim();
-                        if (error.Length == 0) error = "Pasta inacessivel.";
+                        if (error.Length == 0) error = "Folder not accessible.";
                         return false;
                     }
                 }

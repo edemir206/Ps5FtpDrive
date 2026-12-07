@@ -22,6 +22,7 @@ namespace Ps5FtpDrive
             string ipArg = GetValue(args, "--ip");
             string portArg = GetValue(args, "--port");
             string pathArg = GetValue(args, "--path");
+            string langArg = GetValue(args, "--lang");
 
             bool created;
             using (Mutex mutex = new Mutex(true, MutexName, out created))
@@ -49,6 +50,10 @@ namespace Ps5FtpDrive
                 }
 
                 if (!settings.AutoStart && Settings.HasAutoStartValue()) settings.AutoStart = true;
+
+                // idioma: --lang > configuracao salva > idioma do Windows
+                if (!string.IsNullOrEmpty(langArg)) settings.Lang = langArg;
+                Strings.Set(string.IsNullOrEmpty(settings.Lang) ? Strings.Detect() : settings.Lang);
 
                 MainForm form = new MainForm(settings, headless);
 

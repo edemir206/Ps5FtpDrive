@@ -1,4 +1,4 @@
-// MainForm.cs - interface do Ps5FtpDrive.
+// MainForm.cs - interface do Ps5FtpDrive (en / pt-BR / es).
 
 using System;
 using System.Diagnostics;
@@ -12,29 +12,45 @@ namespace Ps5FtpDrive
 {
     internal sealed class MainForm : Form
     {
+        private enum UiState { Idle, Mounting, Mounted, Unmounting, Offline, Failed }
+
         private readonly Settings _settings;
         private readonly MountController _mount = new MountController();
         private readonly bool _startHidden;
 
+        private Label _lbIp;
+        private Label _lbPort;
+        private Label _lbPath;
+        private Label _lbDrive;
+        private Label _lbLang;
         private TextBox _ip;
         private NumericUpDown _port;
         private TextBox _path;
         private Button _btnBrowse;
         private ComboBox _drive;
+        private ComboBox _lang;
         private Button _btnMount;
         private Button _btnUnmount;
         private LinkLabel _lnkOpen;
         private Label _status;
+        private GroupBox _grpDetails;
         private TextBox _log;
         private CheckBox _chkAuto;
         private NotifyIcon _tray;
+        private ToolStripMenuItem _miOpen;
+        private ToolStripMenuItem _miShow;
+        private ToolStripMenuItem _miUnmount;
+        private ToolStripMenuItem _miExit;
         private System.Windows.Forms.Timer _watch;
+
+        private UiState _state = UiState.Idle;
         private bool _busy;
         private bool _exiting;
         private bool _balloonShown;
         private bool _checking;
         private bool _offline;
         private bool _wantMounted;
+        private bool _applyingStrings;
         private DateTime _lastRemount = DateTime.MinValue;
 
         internal MainForm(Settings settings, bool startHidden)
@@ -44,6 +60,7 @@ namespace Ps5FtpDrive
 
             BuildUi();
             LoadSettingsIntoUi();
+            ApplyStrings();
             SetState(false);
 
             if (_startHidden)
@@ -51,7 +68,7 @@ namespace Ps5FtpDrive
                 ShowInTaskbar = false;
                 WindowState = FormWindowState.Minimized;
                 Opacity = 0;
-                Log("Iniciado em segundo plano.");
+                Log(Strings.S.LogStarted);
                 BeginAutoMount();
             }
         }
@@ -64,7 +81,7 @@ namespace Ps5FtpDrive
             SuspendLayout();
 
             Text = "Ps5FtpDrive";
-            ClientSize = new Size(520, 424);
+            ClientSize = new Size(548, 424);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -80,85 +97,84 @@ namespace Ps5FtpDrive
             {
             }
 
-            Label lbIp = new Label();
-            lbIp.Text = "IP do PS5:";
-            lbIp.AutoSize = true;
-            lbIp.Location = new Point(16, 20);
+            _lbIp = new Label();
+            _lbIp.AutoSize = true;
+            _lbIp.Location = new Point(16, 20);
 
             _ip = new TextBox();
-            _ip.Location = new Point(108, 17);
-            _ip.Width = 160;
+            _ip.Location = new Point(120, 17);
+            _ip.Width = 170;
 
-            Label lbPort = new Label();
-            lbPort.Text = "Porta:";
-            lbPort.AutoSize = true;
-            lbPort.Location = new Point(284, 20);
+            _lbPort = new Label();
+            _lbPort.AutoSize = true;
+            _lbPort.Location = new Point(306, 20);
 
             _port = new NumericUpDown();
-            _port.Location = new Point(330, 17);
+            _port.Location = new Point(356, 17);
             _port.Width = 74;
             _port.Minimum = 1;
             _port.Maximum = 65535;
 
-            Label lbPath = new Label();
-            lbPath.Text = "Pasta no PS5:";
-            lbPath.AutoSize = true;
-            lbPath.Location = new Point(16, 55);
+            _lbPath = new Label();
+            _lbPath.AutoSize = true;
+            _lbPath.Location = new Point(16, 55);
 
             _path = new TextBox();
-            _path.Location = new Point(108, 52);
-            _path.Width = 280;
-
-            ToolTip tip = new ToolTip();
-            tip.SetToolTip(_path, "Vazio ou / = raiz do PS5. Ex.: data/homebrew");
+            _path.Location = new Point(120, 52);
+            _path.Width = 300;
 
             _btnBrowse = new Button();
-            _btnBrowse.Text = "Escolher...";
-            _btnBrowse.Location = new Point(394, 50);
-            _btnBrowse.Size = new Size(110, 26);
+            _btnBrowse.Location = new Point(426, 50);
+            _btnBrowse.Size = new Size(106, 26);
             _btnBrowse.FlatStyle = FlatStyle.System;
             _btnBrowse.Click += delegate { BrowseFolders(); };
 
-            Label lbDrive = new Label();
-            lbDrive.Text = "Unidade:";
-            lbDrive.AutoSize = true;
-            lbDrive.Location = new Point(16, 90);
+            ToolTip tip = new ToolTip();
+            tip.SetToolTip(_path, Strings.S.PathTip);
+
+            _lbDrive = new Label();
+            _lbDrive.AutoSize = true;
+            _lbDrive.Location = new Point(16, 90);
 
             _drive = new ComboBox();
             _drive.DropDownStyle = ComboBoxStyle.DropDownList;
-            _drive.Location = new Point(108, 87);
-            _drive.Width = 160;
+            _drive.Location = new Point(120, 87);
+            _drive.Width = 170;
+
+            _lbLang = new Label();
+            _lbLang.AutoSize = true;
+            _lbLang.Location = new Point(300, 90);
+
+            _lang = new ComboBox();
+            _lang.DropDownStyle = ComboBoxStyle.DropDownList;
+            _lang.Location = new Point(372, 87);
+            _lang.Width = 160;
 
             _btnMount = new Button();
-            _btnMount.Text = "Montar";
             _btnMount.Location = new Point(16, 128);
             _btnMount.Size = new Size(150, 38);
             _btnMount.FlatStyle = FlatStyle.System;
-            _btnMount.Click += delegate { BeginMount(); };
+            _btnMount.Click += delegate { BeginMount(false); };
 
             _btnUnmount = new Button();
-            _btnUnmount.Text = "Desmontar";
             _btnUnmount.Location = new Point(176, 128);
             _btnUnmount.Size = new Size(110, 38);
             _btnUnmount.FlatStyle = FlatStyle.System;
             _btnUnmount.Click += delegate { BeginUnmount(); };
 
             _lnkOpen = new LinkLabel();
-            _lnkOpen.Text = "Abrir pasta";
             _lnkOpen.AutoSize = true;
             _lnkOpen.Location = new Point(304, 139);
             _lnkOpen.LinkClicked += delegate { OpenDrive(); };
 
             _status = new Label();
             _status.Location = new Point(16, 178);
-            _status.Size = new Size(488, 40);
+            _status.Size = new Size(516, 40);
             _status.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            _status.Text = "Desconectado";
 
-            GroupBox box = new GroupBox();
-            box.Text = "Detalhes";
-            box.Location = new Point(16, 222);
-            box.Size = new Size(488, 158);
+            _grpDetails = new GroupBox();
+            _grpDetails.Location = new Point(16, 222);
+            _grpDetails.Size = new Size(516, 158);
 
             _log = new TextBox();
             _log.Multiline = true;
@@ -167,29 +183,30 @@ namespace Ps5FtpDrive
             _log.BackColor = Color.White;
             _log.Font = new Font("Consolas", 8.25F);
             _log.Location = new Point(10, 20);
-            _log.Size = new Size(468, 128);
-            box.Controls.Add(_log);
+            _log.Size = new Size(496, 128);
+            _grpDetails.Controls.Add(_log);
 
             _chkAuto = new CheckBox();
-            _chkAuto.Text = "Montar automaticamente quando o Windows iniciar";
             _chkAuto.AutoSize = true;
             _chkAuto.Location = new Point(16, 392);
             _chkAuto.CheckedChanged += delegate { OnAutoStartChanged(); };
 
-            Controls.Add(lbIp);
+            Controls.Add(_lbIp);
             Controls.Add(_ip);
-            Controls.Add(lbPort);
+            Controls.Add(_lbPort);
             Controls.Add(_port);
-            Controls.Add(lbPath);
+            Controls.Add(_lbPath);
             Controls.Add(_path);
             Controls.Add(_btnBrowse);
-            Controls.Add(lbDrive);
+            Controls.Add(_lbDrive);
             Controls.Add(_drive);
+            Controls.Add(_lbLang);
+            Controls.Add(_lang);
             Controls.Add(_btnMount);
             Controls.Add(_btnUnmount);
             Controls.Add(_lnkOpen);
             Controls.Add(_status);
-            Controls.Add(box);
+            Controls.Add(_grpDetails);
             Controls.Add(_chkAuto);
 
             _tray = new NotifyIcon();
@@ -198,11 +215,20 @@ namespace Ps5FtpDrive
             try { _tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("Abrir unidade", null, delegate { OpenDrive(); });
-            menu.Items.Add("Mostrar janela", null, delegate { ShowWindow(); });
+            _miOpen = new ToolStripMenuItem();
+            _miOpen.Click += delegate { OpenDrive(); };
+            _miShow = new ToolStripMenuItem();
+            _miShow.Click += delegate { ShowWindow(); };
+            _miUnmount = new ToolStripMenuItem();
+            _miUnmount.Click += delegate { BeginUnmount(); };
+            _miExit = new ToolStripMenuItem();
+            _miExit.Click += delegate { ExitApp(); };
+
+            menu.Items.Add(_miOpen);
+            menu.Items.Add(_miShow);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Desmontar", null, delegate { BeginUnmount(); });
-            menu.Items.Add("Sair", null, delegate { ExitApp(); });
+            menu.Items.Add(_miUnmount);
+            menu.Items.Add(_miExit);
             _tray.ContextMenuStrip = menu;
             _tray.DoubleClick += delegate { ShowWindow(); };
 
@@ -222,7 +248,7 @@ namespace Ps5FtpDrive
             _port.Value = _settings.FtpPort;
             _path.Text = _settings.RemotePath.Length == 0 ? "/" : "/" + _settings.RemotePath;
 
-            _drive.Items.Add("Automática (primeira livre)");
+            _drive.Items.Add("AUTO");
             for (char c = 'P'; c <= 'Z'; c++)
             {
                 if (!MountController.DriveUsed(c)) _drive.Items.Add(c + ":");
@@ -243,9 +269,58 @@ namespace Ps5FtpDrive
                 _drive.SelectedIndex = idx >= 0 ? idx : 0;
             }
 
-            if (_settings.AutoStart)
+            _lang.Items.Add("AUTO");
+            _lang.Items.Add("English");
+            _lang.Items.Add("Português (BR)");
+            _lang.Items.Add("Español");
+
+            string code = Strings.Code;
+            if (code == "pt") _lang.SelectedIndex = 2;
+            else if (code == "es") _lang.SelectedIndex = 3;
+            else if (code == "en") _lang.SelectedIndex = 1;
+            else _lang.SelectedIndex = 0;
+
+            if (_settings.AutoStart) _chkAuto.Checked = true;
+
+            _lang.SelectedIndexChanged += delegate { OnLanguageChanged(); };
+        }
+
+        /// <summary>Aplica os textos do idioma atual (sem recriar controles).</summary>
+        private void ApplyStrings()
+        {
+            _applyingStrings = true;
+            try
             {
-                _chkAuto.Checked = true;
+                _lbIp.Text = Strings.S.IpLabel;
+                _lbPort.Text = Strings.S.PortLabel;
+                _lbPath.Text = Strings.S.PathLabel;
+                _btnBrowse.Text = Strings.S.Browse;
+                _lbDrive.Text = Strings.S.DriveLabel;
+                _lbLang.Text = Strings.S.LangLabel;
+                _btnMount.Text = Strings.S.Mount;
+                _btnUnmount.Text = Strings.S.Unmount;
+                _lnkOpen.Text = Strings.S.OpenFolder;
+                _grpDetails.Text = Strings.S.Details;
+                _chkAuto.Text = Strings.S.AutoStartCheck;
+
+                _miOpen.Text = Strings.S.TrayOpen;
+                _miShow.Text = Strings.S.TrayShow;
+                _miUnmount.Text = Strings.S.TrayUnmount;
+                _miExit.Text = Strings.S.TrayExit;
+
+                int driveSel = _drive.SelectedIndex;
+                _drive.Items[0] = Strings.S.Auto;
+                _drive.SelectedIndex = driveSel;
+
+                int langSel = _lang.SelectedIndex;
+                _lang.Items[0] = Strings.S.AutoLang;
+                _lang.SelectedIndex = langSel;
+
+                RefreshStatus();
+            }
+            finally
+            {
+                _applyingStrings = false;
             }
         }
 
@@ -267,10 +342,64 @@ namespace Ps5FtpDrive
             _lnkOpen.Enabled = mounted;
         }
 
-        private void SetStatus(string text, Color color)
+        private void RefreshStatus()
         {
-            _status.Text = text;
-            _status.ForeColor = color;
+            switch (_state)
+            {
+                case UiState.Mounting:
+                    _status.ForeColor = Color.FromArgb(200, 120, 0);
+                    _status.Text = Strings.S.Mounting;
+                    break;
+                case UiState.Unmounting:
+                    _status.ForeColor = Color.FromArgb(200, 120, 0);
+                    _status.Text = Strings.S.Unmounting;
+                    break;
+                case UiState.Mounted:
+                    _status.ForeColor = Color.FromArgb(20, 130, 60);
+                    _status.Text = string.Format(Strings.S.MountedAt,
+                        _mount.Drive ?? "", FolderLabel());
+                    break;
+                case UiState.Offline:
+                    _status.ForeColor = Color.FromArgb(200, 120, 0);
+                    _status.Text = Strings.S.WaitingPs5;
+                    break;
+                case UiState.Failed:
+                    _status.ForeColor = Color.FromArgb(180, 40, 40);
+                    _status.Text = Strings.S.MountFailed;
+                    break;
+                default:
+                    _status.ForeColor = Color.Gray;
+                    _status.Text = Strings.S.Disconnected;
+                    break;
+            }
+        }
+
+        private void SetStateLabel(UiState s)
+        {
+            _state = s;
+            RefreshStatus();
+        }
+
+        private string FolderLabel()
+        {
+            string p = _settings.RemotePath;
+            return p.Length == 0 ? "/" : "/" + p;
+        }
+
+        private void OnLanguageChanged()
+        {
+            if (_applyingStrings) return;
+            if (_lang.SelectedIndex < 0) return;
+
+            string code = _lang.SelectedIndex == 2 ? "pt"
+                        : _lang.SelectedIndex == 3 ? "es"
+                        : _lang.SelectedIndex == 1 ? "en"
+                        : "";
+
+            _settings.Lang = code;
+            _settings.Save();
+            Strings.Set(string.IsNullOrEmpty(code) ? Strings.Detect() : code);
+            ApplyStrings();
         }
 
         // ==================================================================
@@ -308,9 +437,7 @@ namespace Ps5FtpDrive
             _settings.AutoStart = _chkAuto.Checked;
             _settings.Save();
             _settings.ApplyAutoStart(Application.ExecutablePath);
-            Log(_chkAuto.Checked
-                ? "Vai montar automaticamente ao iniciar o Windows."
-                : "Montagem automatica desativada.");
+            Log(_chkAuto.Checked ? Strings.S.LogAutoOn : Strings.S.LogAutoOff);
         }
 
         private void BrowseFolders()
@@ -318,8 +445,8 @@ namespace Ps5FtpDrive
             string ip = _ip.Text.Trim();
             if (!IsValidIp(ip))
             {
-                MessageBox.Show(this, "Informe um IP valido do PS5 antes de procurar as pastas.",
-                    "Ps5FtpDrive", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Strings.S.InvalidIpBrowse, "Ps5FtpDrive",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -337,8 +464,8 @@ namespace Ps5FtpDrive
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Nao consegui abrir o navegador de pastas:\n\n" + ex.Message,
-                    "Ps5FtpDrive", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, Strings.S.BrowseOpenError + "\n\n" + ex.Message, "Ps5FtpDrive",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -358,8 +485,8 @@ namespace Ps5FtpDrive
             string ip = _ip.Text.Trim();
             if (!IsValidIp(ip))
             {
-                MessageBox.Show(this, "Informe um IP valido do PS5 (ex.: 192.168.100.113).",
-                    "Ps5FtpDrive", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Strings.S.InvalidIp, "Ps5FtpDrive",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _ip.Focus();
                 return;
             }
@@ -381,9 +508,10 @@ namespace Ps5FtpDrive
 
             _busy = true;
             SetState(false);
-            SetStatus("Montando...", Color.FromArgb(200, 120, 0));
-            Log("--- Montando " + ip + ":" + ((int)_port.Value).ToString(CultureInfo.InvariantCulture) +
-                "  pasta: /" + remotePath);
+            SetStateLabel(UiState.Mounting);
+            Log(string.Format(Strings.S.LogMounting, ip,
+                ((int)_port.Value).ToString(CultureInfo.InvariantCulture),
+                remotePath.Length == 0 ? "/" : "/" + remotePath));
 
             string drivePref = _settings.Drive;
             int port = _settings.FtpPort;
@@ -408,34 +536,26 @@ namespace Ps5FtpDrive
                         _busy = false;
                         if (error == null)
                         {
-                            string where = remotePath.Length == 0 ? "/" : "/" + remotePath;
-                            SetStatus("Montado em " + drive + "   (" + where + ")",
-                                Color.FromArgb(20, 130, 60));
                             SetState(true);
-                            UpdateTray("PS5 " + where + " em " + drive);
+                            SetStateLabel(UiState.Mounted);
+                            UpdateTray(string.Format(Strings.S.TrayConnected, FolderLabel(), drive));
                             _offline = false;
                             _wantMounted = true;
                             _watch.Start();
                             if (WindowState == FormWindowState.Minimized || Visible == false)
                             {
-                                Balloon("PS5 montado", "Unidade " + drive + " pronta.");
+                                Balloon(Strings.S.BalMountedTitle, string.Format(Strings.S.BalMountedText, drive));
                             }
                         }
                         else
                         {
-                            SetStatus("Falha ao montar", Color.FromArgb(180, 40, 40));
+                            SetStateLabel(UiState.Failed);
                             SetState(false);
-                            Log("ERRO: " + error.Replace("\n", " "));
+                            Log(Strings.S.LogError + error.Replace("\n", " "));
 
-                            if (silent)
-                            {
-                                _watch.Start();
-                            }
-                            else
-                            {
-                                MessageBox.Show(this, error, "Ps5FtpDrive",
-                                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                            }
+                            if (silent) _watch.Start();
+                            else MessageBox.Show(this, error, "Ps5FtpDrive",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }
                     });
                 }
@@ -452,13 +572,13 @@ namespace Ps5FtpDrive
             if (_busy) return;
             if (!_mount.IsMounted)
             {
-                SetStatus("Desconectado", Color.Gray);
+                SetStateLabel(UiState.Idle);
                 return;
             }
 
             _busy = true;
             SetState(true);
-            SetStatus("Desmontando...", Color.FromArgb(200, 120, 0));
+            SetStateLabel(UiState.Unmounting);
 
             _wantMounted = false;
             _watch.Stop();
@@ -472,9 +592,9 @@ namespace Ps5FtpDrive
                     BeginInvoke((MethodInvoker)delegate
                     {
                         _busy = false;
-                        SetStatus("Desconectado", Color.Gray);
                         SetState(false);
-                        UpdateTray("Ps5FtpDrive - desconectado");
+                        SetStateLabel(UiState.Idle);
+                        UpdateTray(Strings.S.TrayIdle);
                     });
                 }
                 catch
@@ -522,25 +642,23 @@ namespace Ps5FtpDrive
         {
             if (!_wantMounted) return;
 
-            // PS5 fora do ar
             if (!ps5Up)
             {
                 if (!_offline)
                 {
                     _offline = true;
-                    SetStatus("PS5 desconectado — aguardando voltar...", Color.FromArgb(200, 120, 0));
-                    UpdateTray("PS5 offline - aguardando");
-                    Log("O PS5 parou de responder. A unidade continua montada e volta sozinha quando o console voltar.");
+                    SetStateLabel(UiState.Offline);
+                    UpdateTray(Strings.S.TrayOffline);
+                    Log(Strings.S.LogPs5Lost);
                 }
                 return;
             }
 
-            // PS5 respondeu
             if (_offline)
             {
                 _offline = false;
-                Log("PS5 respondeu de novo. Atualizando a unidade...");
-                SetStatus("Reconectando...", Color.FromArgb(200, 120, 0));
+                Log(Strings.S.LogPs5Back);
+                SetStateLabel(UiState.Mounting);
                 ThreadPool.QueueUserWorkItem(delegate(object state)
                 {
                     bool ok = false;
@@ -552,15 +670,13 @@ namespace Ps5FtpDrive
                             if (!_wantMounted) return;
                             if (ok || _mount.ProcessRunning)
                             {
-                                string where = _settings.RemotePath.Length == 0
-                                    ? "/" : "/" + _settings.RemotePath;
-                                SetStatus("Montado em " + _mount.Drive + "   (" + where + ")",
-                                    Color.FromArgb(20, 130, 60));
-                                UpdateTray("PS5 " + where + " em " + _mount.Drive);
-                                Log("Conexao restabelecida.");
+                                SetStateLabel(UiState.Mounted);
+                                UpdateTray(string.Format(Strings.S.TrayConnected, FolderLabel(), _mount.Drive));
+                                Log(Strings.S.LogReconnected);
                                 if (WindowState == FormWindowState.Minimized || Visible == false)
                                 {
-                                    Balloon("PS5 voltou", "A unidade " + _mount.Drive + " esta disponivel de novo.");
+                                    Balloon(Strings.S.BalBackTitle,
+                                        string.Format(Strings.S.BalBackText, _mount.Drive));
                                 }
                             }
                         });
@@ -571,13 +687,12 @@ namespace Ps5FtpDrive
                 });
             }
 
-            // o processo do rclone morreu (ou nunca subiu): refaz o mount
             if (!rcloneAlive && !_mount.ProcessRunning && !_busy &&
                 (DateTime.Now - _lastRemount).TotalSeconds > 12)
             {
                 _lastRemount = DateTime.Now;
-                Log("Remontando a unidade...");
-                SetStatus("Remontando...", Color.FromArgb(200, 120, 0));
+                Log(Strings.S.LogRemounting);
+                SetStateLabel(UiState.Mounting);
                 BeginMount(true);
             }
         }
@@ -591,7 +706,7 @@ namespace Ps5FtpDrive
             }
             catch (Exception ex)
             {
-                Log("Nao consegui abrir a pasta: " + ex.Message);
+                Log(Strings.S.LogOpenFail + ex.Message);
             }
         }
 
@@ -640,11 +755,10 @@ namespace Ps5FtpDrive
 
             if (_mount.IsMounted && !_busy)
             {
-                // fecha para a bandeja: a unidade continua montada
                 e.Cancel = true;
                 Hide();
                 ShowInTaskbar = false;
-                Balloon("Ainda rodando", "A unidade continua montada. Use o icone na bandeja para desconectar.");
+                Balloon(Strings.S.BalStillTitle, Strings.S.BalStillText);
                 return;
             }
 

@@ -46,12 +46,12 @@ namespace Ps5FtpDrive
                 if (!p.WaitForExit(25000))
                 {
                     try { p.Kill(); } catch { }
-                    throw new Exception("Tempo esgotado ao listar " + path + ".");
+                    throw new Exception(Strings.S.ErrTimeoutList + " (" + path + ")");
                 }
                 if (p.ExitCode != 0)
                 {
                     string msg = stderr.Trim();
-                    if (msg.Length == 0) msg = "Nao foi possivel ler a pasta.";
+                    if (msg.Length == 0) msg = "Folder not accessible.";
                     throw new Exception(msg);
                 }
 
@@ -92,7 +92,7 @@ namespace Ps5FtpDrive
             _path = startPath ?? "";
             _lister = new RemoteLister(ip, ftpPort);
 
-            Text = "Escolher pasta no PS5";
+            Text = Strings.S.BrowseTitle;
             ClientSize = new Size(430, 370);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -102,7 +102,7 @@ namespace Ps5FtpDrive
             ShowInTaskbar = false;
 
             Label lbl = new Label();
-            lbl.Text = "Pasta no PS5:";
+            lbl.Text = Strings.S.PathLabel;
             lbl.AutoSize = true;
             lbl.Location = new Point(14, 14);
             Controls.Add(lbl);
@@ -123,7 +123,7 @@ namespace Ps5FtpDrive
             Controls.Add(_list);
 
             _btnOk = new Button();
-            _btnOk.Text = "Selecionar esta pasta";
+            _btnOk.Text = Strings.S.BrowseSelect;
             _btnOk.Location = new Point(14, 316);
             _btnOk.Size = new Size(180, 32);
             _btnOk.FlatStyle = FlatStyle.System;
@@ -131,7 +131,7 @@ namespace Ps5FtpDrive
             Controls.Add(_btnOk);
 
             Button cancel = new Button();
-            cancel.Text = "Cancelar";
+            cancel.Text = Strings.S.BrowseCancel;
             cancel.Location = new Point(316, 316);
             cancel.Size = new Size(100, 32);
             cancel.FlatStyle = FlatStyle.System;
@@ -212,7 +212,7 @@ namespace Ps5FtpDrive
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Nao consegui ler \"/" + path + "\":\n\n" + ex.Message,
+                MessageBox.Show(this, string.Format(Strings.S.BrowseReadError, path) + "\n\n" + ex.Message,
                     "Ps5FtpDrive", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally

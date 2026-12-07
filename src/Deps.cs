@@ -33,7 +33,7 @@ namespace Ps5FtpDrive
             byte[] zip = ReadResource(RcloneZipResource);
             if (zip == null)
             {
-                log("rclone nao esta embutido; baixando...");
+                log(Strings.S.DepDownloadRclone);
                 string tmp = Path.Combine(Path.GetTempPath(), "rclone-ps5.zip");
                 Download("https://downloads.rclone.org/rclone-current-windows-amd64.zip", tmp, log);
                 zip = File.ReadAllBytes(tmp);
@@ -41,7 +41,7 @@ namespace Ps5FtpDrive
             }
             else
             {
-                log("extraindo rclone (embutido)...");
+                log(Strings.S.DepExtractRclone);
             }
 
             string work = Path.Combine(Path.GetTempPath(), "ps5ftpd_" + Guid.NewGuid().ToString("N"));
@@ -60,10 +60,10 @@ namespace Ps5FtpDrive
                     break;
                 }
 
-                if (exe == null) throw new Exception("rclone.exe nao encontrado no pacote.");
+                if (exe == null) throw new Exception(Strings.S.DepErrRcloneMissing);
 
                 File.Copy(exe, Settings.RcloneExe, true);
-                log("rclone pronto.");
+                log(Strings.S.DepRcloneOk);
             }
             finally
             {
@@ -105,32 +105,32 @@ namespace Ps5FtpDrive
 
             if (msi == null)
             {
-                log("WinFsp nao esta embutido; baixando...");
+                log(Strings.S.DepDownloadWinFsp);
                 try
                 {
                     msiPath = Path.Combine(Path.GetTempPath(), "winfsp-ps5.msi");
                     string url = FindWinFspUrl();
                     if (url == null)
                     {
-                        error = "Nao consegui localizar o instalador do WinFsp.";
+                        error = Strings.S.DepErrWinFspUrl;
                         return false;
                     }
                     Download(url, msiPath, log);
                 }
                 catch (Exception ex)
                 {
-                    error = "Erro baixando o WinFsp: " + ex.Message;
+                    error = Strings.S.DepErrWinFspInstall + ex.Message;
                     return false;
                 }
             }
             else
             {
                 msiPath = Path.Combine(Path.GetTempPath(), "winfsp-ps5.msi");
-                log("extraindo WinFsp (embutido)...");
+                log(Strings.S.DepExtractWinFsp);
                 File.WriteAllBytes(msiPath, msi);
             }
 
-            log("instalando WinFsp (vai abrir o pedido de administrador)...");
+            log(Strings.S.DepInstallWinFsp);
 
             try
             {
@@ -147,17 +147,17 @@ namespace Ps5FtpDrive
             }
             catch (Exception ex)
             {
-                error = "Instalacao do WinFsp cancelada ou falhou: " + ex.Message;
+                error = Strings.S.DepErrWinFspInstall + ex.Message;
                 return false;
             }
 
             for (int i = 0; i < 20; i++)
             {
-                if (WinFspInstalled) { log("WinFsp instalado."); return true; }
+                if (WinFspInstalled) { log(Strings.S.DepWinFspOk); return true; }
                 Thread.Sleep(300);
             }
 
-            error = "O WinFsp nao ficou disponivel apos a instalacao.";
+            error = Strings.S.DepErrWinFspUnavailable;
             return false;
         }
 
