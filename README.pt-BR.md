@@ -157,6 +157,8 @@ build.bat
 
 O script baixa uma vez o rclone e o instalador do WinFsp para `vendor\`, e gera `Ps5FtpDrive.exe` (~33 MB) com os dois embutidos, mais ícone e manifesto.
 
+As releases são geradas automaticamente: ao enviar uma tag `v*`, o workflow do GitHub Actions em `.github/workflows/release.yml` compila o EXE em um runner Windows e anexa na release.
+
 ```
 Ps5FtpDrive\
 ├─ Ps5FtpDrive.exe          o aplicativo (tudo embutido)
