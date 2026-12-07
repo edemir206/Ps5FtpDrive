@@ -1,12 +1,12 @@
 # Ps5FtpDrive
 
-**Um único `Ps5FtpDrive.exe`: digite o IP do PS5, clique em Montar, e a raiz do console aparece como uma unidade de rede (`P:`) no Windows.**
+**Um único `Ps5FtpDrive.exe`: digite o IP do PS5, escolha a pasta, clique em Montar — e ela aparece como uma unidade de rede (`P:`) no Windows.**
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Ps5FtpDrive montado" width="520" />
+  <img src="docs/screenshot.png" alt="Ps5FtpDrive montado em /data/homebrew" width="520" />
 </p>
 
-Abre, edita e organiza arquivos direto no Notepad, VS Code ou Explorer — sem cliente FTP, sem arrastar para cá e para lá.
+Abre, edita e organiza arquivos direto no Notepad, VS Code ou Explorer — sem cliente FTP, sem arrastar para cá e para lá. Pode montar a raiz do console ou **apenas uma pasta** (ex.: `/data`, `/data/homebrew`).
 
 ---
 
@@ -14,12 +14,16 @@ Abre, edita e organiza arquivos direto no Notepad, VS Code ou Explorer — sem c
 
 1. Dê duplo clique em **`Ps5FtpDrive.exe`**.
 2. Confirme o **IP do PS5** (ex.: `192.168.100.113`) e a porta (`2121`).
-3. Clique em **Montar**.
+3. Em **Pasta no PS5**, deixe `/` para a raiz ou informe a pasta desejada — ou clique em **Escolher...** para navegar pelas pastas do console.
+4. Clique em **Montar**.
 
-Pronto: a unidade escolhida (automática = primeira livre, a partir de `P:`) abre com a raiz do PS5.
+Pronto: a unidade escolhida (automática = primeira livre, a partir de `P:`) abre já na pasta selecionada.
 
 | Para... | Faça |
 |---|---|
+| Montar só uma pasta (`/data`, `/data/homebrew`…) | preencha **Pasta no PS5** e clique em **Montar** (a pasta é verificada antes) |
+| Navegar pelo PS5 | **Escolher...** → duplo clique entra na pasta, `..` volta, **Selecionar esta pasta** confirma |
+| Voltar para a raiz | apague o campo ou digite `/` |
 | Trocar o IP | clique em **Desmontar**, edite o campo, **Montar** (a última configuração fica salva) |
 | Desconectar | **Desmontar** |
 | Sair de verdade | feche a janela com a unidade desmontada, ou use **Sair** no ícone da bandeja |
@@ -41,14 +45,16 @@ Depois disso, nenhuma dependência, nenhum instalador, nenhum Python. Para usar 
 
 ## Opções
 
+- **Pasta no PS5** — `/` (raiz) ou qualquer subpasta: `data`, `data/homebrew`, `user`, `data/PS5LM`… O caminho é normalizado (aceita `\` ou `/`, com ou sem barra no início) e **verificado no console antes de montar** — se não existir, o app avisa em vez de criar uma unidade vazia. O nome do volume vira `PS5 <pasta>`.
 - **Unidade** — "Automática (primeira livre)" ou uma letra específica.
 - **Montar automaticamente quando o Windows iniciar** — cria uma entrada em `HKCU\...\Run` com `--autostart`. Ao ligar o PC, o app monta em segundo plano e fica só na bandeja.
 
 Configurações e logs ficam em **`%APPDATA%\Ps5FtpDrive`**:
 
 ```
-settings.ini    IP, porta, unidade, autostart
+settings.ini    IP, porta, pasta remota, unidade, autostart
 rclone.conf     gerado a cada montagem (aponta para o tradutor interno)
+browse.conf     temporário, usado só pelo navegador de pastas
 mount.log       log do rclone
 proxy.log       correções feitas pelo tradutor FTP
 bin\rclone.exe  extraído do EXE
@@ -133,6 +139,7 @@ Ps5FtpDrive\
 ├─ src\
 │  ├─ Program.cs            entrada, instância única
 │  ├─ MainForm.cs           interface (WinForms) e bandeja
+│  ├─ FolderBrowser.cs      navegador de pastas do PS5
 │  ├─ MountController.cs    orquestra proxy -> rclone -> unidade
 │  ├─ FtpProxy.cs           tradutor de respostas do ftpsrv
 │  ├─ Deps.cs               extrai rclone / instala WinFsp
@@ -146,6 +153,8 @@ Ps5FtpDrive\
 ### Detalhes que valem saber
 
 - **Instância única**: abrir o EXE com ele já rodando apenas mostra a janela (Mutex + evento nomeado).
+- **Subpasta**: o mount usa `ps5:<pasta>` (ex.: `ps5:data/homebrew`); antes disso um `rclone lsf` confirma que a pasta existe e responde.
+- **Navegador de pastas**: abre um proxy próprio em outra porta livre e usa `rclone lsf --dirs-only` para listar; fecha o proxy ao sair do diálogo.
 - **Job Object** com `KILL_ON_JOB_CLOSE`: se o app morrer de qualquer forma, o rclone é encerrado junto e a unidade não fica órfã.
 - **Unidade automática**: primeira letra livre de `P:` a `Z:` (depois `D:` a `O:`), checando `DriveInfo`.
 - **Escrita segura**: `--vfs-cache-mode writes` (o rclone grava em `.partial` e renomeia), com `--vfs-write-back 2s`.

@@ -29,7 +29,7 @@ namespace Ps5FtpDrive
         // ------------------------------------------------------------------
         // Monte
         // ------------------------------------------------------------------
-        public string Mount(string ip, int ftpPort, string drivePreference, Action<string> log)
+        public string Mount(string ip, int ftpPort, string drivePreference, string remotePath, Action<string> log)
         {
             Unmount(log);
 
@@ -61,11 +61,25 @@ namespace Ps5FtpDrive
             log("Tradutor FTP local na porta " + _proxy.LocalPort.ToString(CultureInfo.InvariantCulture) + ".");
 
             // 5) configuracao do rclone apontando para o proxy
-            WriteRcloneConf(_proxy.LocalPort);
+            WriteConf(Settings.RcloneConf, _proxy.LocalPort);
 
-            // 6) rclone mount
+            string sub = NormalizePath(remotePath);
+            string remote = "ps5:" + sub;
+            string label = sub.Length == 0 ? "/" : "/" + sub;
+
+            // 6) a pasta existe?
+            log("Verificando a pasta " + label + " ...");
+            string listError;
+            if (!ListCheck(Settings.RcloneConf, remote, out listError))
+            {
+                Cleanup();
+                throw new Exception(
+                    "A pasta " + label + " nao foi encontrada no PS5.\n\n" + listError);
+            }
+
+            // 7) rclone mount
             _rcPort = FreePort();
-            _rclone = StartRclone(drive, log);
+            _rclone = StartRclone(drive, remote, sub, log);
 
             // 7) espera ficar pronto
             Stopwatch sw = Stopwatch.StartNew();
@@ -91,15 +105,22 @@ namespace Ps5FtpDrive
             throw new Exception("Tempo esgotado esperando a unidade " + drive + ".\n\n" + tailTimeout);
         }
 
-        private Process StartRclone(string drive, Action<string> log)
+        private Process StartRclone(string drive, string remote, string sub, Action<string> log)
         {
+            string volName = "PS5";
+            if (sub.Length > 0)
+            {
+                int slash = sub.LastIndexOf('/');
+                volName = "PS5 " + sub.Substring(slash + 1);
+            }
+
             List<string> args = new List<string>();
             args.Add("mount");
-            args.Add("ps5:");
+            args.Add(remote);
             args.Add(drive);
             args.Add("--config"); args.Add(Settings.RcloneConf);
             args.Add("--network-mode");
-            args.Add("--volname"); args.Add("PS5");
+            args.Add("--volname"); args.Add(volName);
             args.Add("--links");
             args.Add("--vfs-cache-mode"); args.Add("writes");
             args.Add("--vfs-cache-max-age"); args.Add("2h");
@@ -221,6 +242,11 @@ namespace Ps5FtpDrive
 
         private static void WriteRcloneConf(int proxyPort)
         {
+            WriteConf(Settings.RcloneConf, proxyPort);
+        }
+
+        public static void WriteConf(string confPath, int proxyPort)
+        {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("[ps5]");
             sb.AppendLine("type = ftp");
@@ -230,7 +256,67 @@ namespace Ps5FtpDrive
             // senha vazia precisa ir ofuscada, senao o rclone reclama:
             // "input too short when revealing password - is it obscured?"
             sb.AppendLine("pass = tV7oaJn3TlEblv82TS7qbA");
-            File.WriteAllText(Settings.RcloneConf, sb.ToString(), Encoding.ASCII);
+            File.WriteAllText(confPath, sb.ToString(), Encoding.ASCII);
+        }
+
+        /// <summary>
+        /// Normaliza o caminho digitado: aceita "/data/homebrew", "data\homebrew",
+        /// com ou sem barras nas pontas. Vazio = raiz.
+        /// </summary>
+        public static string NormalizePath(string path)
+        {
+            if (path == null) return "";
+            string p = path.Trim().Replace('\\', '/');
+            while (p.Contains("//")) p = p.Replace("//", "/");
+
+            List<string> parts = new List<string>();
+            foreach (string segment in p.Split('/'))
+            {
+                string s = segment.Trim();
+                if (s.Length == 0 || s == ".") continue;
+                if (s == "..") throw new ArgumentException("O caminho nao pode conter '..'.");
+                parts.Add(s);
+            }
+            return string.Join("/", parts.ToArray());
+        }
+
+        /// <summary>Confere se a pasta remota existe (le uma listagem rapida).</summary>
+        public static bool ListCheck(string confPath, string remote, out string error)
+        {
+            error = null;
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(Settings.RcloneExe,
+                    "lsf \"" + remote + "\" --max-depth 1 --config \"" + confPath + "\"");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+
+                using (Process p = Process.Start(psi))
+                {
+                    string stderr = p.StandardError.ReadToEnd();
+                    p.StandardOutput.ReadToEnd();
+                    if (!p.WaitForExit(20000))
+                    {
+                        try { p.Kill(); } catch { }
+                        error = "Tempo esgotado ao ler a pasta no PS5.";
+                        return false;
+                    }
+                    if (p.ExitCode != 0)
+                    {
+                        error = stderr.Trim();
+                        if (error.Length == 0) error = "Pasta inacessivel.";
+                        return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
         }
 
         public static bool CanConnect(string host, int port, int timeoutMs)

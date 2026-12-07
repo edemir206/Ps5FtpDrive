@@ -13,6 +13,7 @@ namespace Ps5FtpDrive
         public string Ip = "192.168.100.113";
         public int FtpPort = 2121;
         public string Drive = "auto";      // "auto" ou "P:"
+        public string RemotePath = "";     // "" = raiz; ex.: "data/homebrew"
         public bool AutoStart;             // montar ao iniciar o Windows
 
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -59,6 +60,7 @@ namespace Ps5FtpDrive
                             case "ip": s.Ip = v; break;
                             case "ftp_port": s.FtpPort = int.Parse(v, CultureInfo.InvariantCulture); break;
                             case "drive": s.Drive = v; break;
+                            case "remote_path": s.RemotePath = v; break;
                             case "autostart": s.AutoStart = (v == "1"); break;
                         }
                     }
@@ -78,6 +80,7 @@ namespace Ps5FtpDrive
             sb.AppendLine("ip=" + Ip);
             sb.AppendLine("ftp_port=" + FtpPort.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine("drive=" + Drive);
+            sb.AppendLine("remote_path=" + RemotePath);
             sb.AppendLine("autostart=" + (AutoStart ? "1" : "0"));
             File.WriteAllText(SettingsFile, sb.ToString(), Encoding.UTF8);
         }
