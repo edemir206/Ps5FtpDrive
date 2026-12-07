@@ -1,5 +1,10 @@
+# artefatos de build / dependencias baixadas
 vendor/
 logs/
 *.log
-*.user
 Ps5FtpDrive.exe
+
+# material local, nao publicar
+*.lnk
+*.url
+CONVERSA.md
