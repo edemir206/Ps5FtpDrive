@@ -586,19 +586,25 @@ namespace Ps5FtpDrive
 
             Thread t = new Thread(delegate()
             {
-                _mount.Unmount(LogThreadSafe);
                 try
                 {
-                    BeginInvoke((MethodInvoker)delegate
-                    {
-                        _busy = false;
-                        SetState(false);
-                        SetStateLabel(UiState.Idle);
-                        UpdateTray(Strings.S.TrayIdle);
-                    });
+                    _mount.Unmount(LogThreadSafe);
                 }
-                catch
+                finally
                 {
+                    try
+                    {
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            _busy = false;
+                            SetState(false);
+                            SetStateLabel(UiState.Idle);
+                            UpdateTray(Strings.S.TrayIdle);
+                        });
+                    }
+                    catch
+                    {
+                    }
                 }
             });
             t.IsBackground = true;
