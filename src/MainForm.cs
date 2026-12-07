@@ -1,0 +1,488 @@
+// MainForm.cs - interface do Ps5FtpDrive.
+
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace Ps5FtpDrive
+{
+    internal sealed class MainForm : Form
+    {
+        private readonly Settings _settings;
+        private readonly MountController _mount = new MountController();
+        private readonly bool _startHidden;
+
+        private TextBox _ip;
+        private NumericUpDown _port;
+        private ComboBox _drive;
+        private Button _btnMount;
+        private Button _btnUnmount;
+        private LinkLabel _lnkOpen;
+        private Label _status;
+        private TextBox _log;
+        private CheckBox _chkAuto;
+        private NotifyIcon _tray;
+        private bool _busy;
+        private bool _exiting;
+        private bool _balloonShown;
+
+        internal MainForm(Settings settings, bool startHidden)
+        {
+            _settings = settings;
+            _startHidden = startHidden;
+
+            BuildUi();
+            LoadSettingsIntoUi();
+            SetState(false);
+
+            if (_startHidden)
+            {
+                ShowInTaskbar = false;
+                WindowState = FormWindowState.Minimized;
+                Opacity = 0;
+                Log("Iniciado em segundo plano.");
+                BeginAutoMount();
+            }
+        }
+
+        // ==================================================================
+        // Interface
+        // ==================================================================
+        private void BuildUi()
+        {
+            SuspendLayout();
+
+            Text = "Ps5FtpDrive";
+            ClientSize = new Size(520, 404);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            Font = new Font("Segoe UI", 9F);
+            BackColor = Color.FromArgb(247, 249, 252);
+            AutoScaleMode = AutoScaleMode.Dpi;
+
+            try
+            {
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            }
+            catch
+            {
+            }
+
+            Label lbIp = new Label();
+            lbIp.Text = "IP do PS5:";
+            lbIp.AutoSize = true;
+            lbIp.Location = new Point(16, 20);
+
+            _ip = new TextBox();
+            _ip.Location = new Point(96, 17);
+            _ip.Width = 170;
+
+            Label lbPort = new Label();
+            lbPort.Text = "Porta:";
+            lbPort.AutoSize = true;
+            lbPort.Location = new Point(284, 20);
+
+            _port = new NumericUpDown();
+            _port.Location = new Point(330, 17);
+            _port.Width = 74;
+            _port.Minimum = 1;
+            _port.Maximum = 65535;
+
+            Label lbDrive = new Label();
+            lbDrive.Text = "Unidade:";
+            lbDrive.AutoSize = true;
+            lbDrive.Location = new Point(16, 55);
+
+            _drive = new ComboBox();
+            _drive.DropDownStyle = ComboBoxStyle.DropDownList;
+            _drive.Location = new Point(96, 52);
+            _drive.Width = 170;
+
+            _btnMount = new Button();
+            _btnMount.Text = "Montar";
+            _btnMount.Location = new Point(16, 92);
+            _btnMount.Size = new Size(150, 38);
+            _btnMount.FlatStyle = FlatStyle.System;
+            _btnMount.Click += delegate { BeginMount(); };
+
+            _btnUnmount = new Button();
+            _btnUnmount.Text = "Desmontar";
+            _btnUnmount.Location = new Point(176, 92);
+            _btnUnmount.Size = new Size(110, 38);
+            _btnUnmount.FlatStyle = FlatStyle.System;
+            _btnUnmount.Click += delegate { BeginUnmount(); };
+
+            _lnkOpen = new LinkLabel();
+            _lnkOpen.Text = "Abrir pasta";
+            _lnkOpen.AutoSize = true;
+            _lnkOpen.Location = new Point(300, 103);
+            _lnkOpen.LinkClicked += delegate { OpenDrive(); };
+
+            _status = new Label();
+            _status.Location = new Point(16, 142);
+            _status.Size = new Size(488, 40);
+            _status.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            _status.Text = "Desconectado";
+
+            GroupBox box = new GroupBox();
+            box.Text = "Detalhes";
+            box.Location = new Point(16, 186);
+            box.Size = new Size(488, 156);
+
+            _log = new TextBox();
+            _log.Multiline = true;
+            _log.ReadOnly = true;
+            _log.ScrollBars = ScrollBars.Vertical;
+            _log.BackColor = Color.White;
+            _log.Font = new Font("Consolas", 8.25F);
+            _log.Location = new Point(10, 20);
+            _log.Size = new Size(468, 126);
+            box.Controls.Add(_log);
+
+            _chkAuto = new CheckBox();
+            _chkAuto.Text = "Montar automaticamente quando o Windows iniciar";
+            _chkAuto.AutoSize = true;
+            _chkAuto.Location = new Point(16, 356);
+            _chkAuto.CheckedChanged += delegate { OnAutoStartChanged(); };
+
+            Controls.Add(lbIp);
+            Controls.Add(_ip);
+            Controls.Add(lbPort);
+            Controls.Add(_port);
+            Controls.Add(lbDrive);
+            Controls.Add(_drive);
+            Controls.Add(_btnMount);
+            Controls.Add(_btnUnmount);
+            Controls.Add(_lnkOpen);
+            Controls.Add(_status);
+            Controls.Add(box);
+            Controls.Add(_chkAuto);
+
+            _tray = new NotifyIcon();
+            _tray.Text = "Ps5FtpDrive";
+            _tray.Visible = true;
+            try { _tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+
+            ContextMenuStrip menu = new ContextMenuStrip();
+            menu.Items.Add("Abrir unidade", null, delegate { OpenDrive(); });
+            menu.Items.Add("Mostrar janela", null, delegate { ShowWindow(); });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Desmontar", null, delegate { BeginUnmount(); });
+            menu.Items.Add("Sair", null, delegate { ExitApp(); });
+            _tray.ContextMenuStrip = menu;
+            _tray.DoubleClick += delegate { ShowWindow(); };
+
+            FormClosing += OnFormClosing;
+            AcceptButton = _btnMount;
+
+            ResumeLayout(false);
+        }
+
+        private void LoadSettingsIntoUi()
+        {
+            _ip.Text = _settings.Ip;
+            _port.Value = _settings.FtpPort;
+
+            _drive.Items.Add("Automática (primeira livre)");
+            for (char c = 'P'; c <= 'Z'; c++)
+            {
+                if (!MountController.DriveUsed(c)) _drive.Items.Add(c + ":");
+            }
+            _drive.Items.Add("---");
+            for (char c = 'D'; c <= 'O'; c++)
+            {
+                if (!MountController.DriveUsed(c)) _drive.Items.Add(c + ":");
+            }
+
+            if (_settings.Drive == "auto" || _settings.Drive == "")
+            {
+                _drive.SelectedIndex = 0;
+            }
+            else
+            {
+                int idx = _drive.Items.IndexOf(_settings.Drive);
+                _drive.SelectedIndex = idx >= 0 ? idx : 0;
+            }
+
+            if (_settings.AutoStart)
+            {
+                _chkAuto.Checked = true;
+            }
+        }
+
+        // ==================================================================
+        // Estados
+        // ==================================================================
+        private void SetState(bool mounted)
+        {
+            bool busy = _busy;
+            _btnMount.Enabled = !busy;
+            _ip.Enabled = !busy && !mounted;
+            _port.Enabled = !busy && !mounted;
+            _drive.Enabled = !busy && !mounted;
+            _btnUnmount.Enabled = mounted && !busy;
+            _lnkOpen.Enabled = mounted;
+        }
+
+        private void SetStatus(string text, Color color)
+        {
+            _status.Text = text;
+            _status.ForeColor = color;
+        }
+
+        // ==================================================================
+        // Acoes
+        // ==================================================================
+        private void SaveUiIntoSettings()
+        {
+            string ip = _ip.Text.Trim();
+            if (ip.Length > 0) _settings.Ip = ip;
+            _settings.FtpPort = (int)_port.Value;
+
+            if (_drive.SelectedIndex <= 0 || (string)_drive.SelectedItem == "---")
+                _settings.Drive = "auto";
+            else
+                _settings.Drive = (string)_drive.SelectedItem;
+
+            _settings.Save();
+        }
+
+        private void OnAutoStartChanged()
+        {
+            _settings.AutoStart = _chkAuto.Checked;
+            _settings.Save();
+            _settings.ApplyAutoStart(Application.ExecutablePath);
+            Log(_chkAuto.Checked
+                ? "Vai montar automaticamente ao iniciar o Windows."
+                : "Montagem automatica desativada.");
+        }
+
+        internal void BeginMount()
+        {
+            if (_busy) return;
+
+            string ip = _ip.Text.Trim();
+            if (!IsValidIp(ip))
+            {
+                MessageBox.Show(this, "Informe um IP valido do PS5 (ex.: 192.168.100.113).",
+                    "Ps5FtpDrive", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _ip.Focus();
+                return;
+            }
+
+            SaveUiIntoSettings();
+
+            _busy = true;
+            SetState(false);
+            SetStatus("Montando...", Color.FromArgb(200, 120, 0));
+            Log("--- Montando " + ip + ":" + ((int)_port.Value).ToString(CultureInfo.InvariantCulture));
+
+            string drivePref = _settings.Drive;
+            int port = _settings.FtpPort;
+
+            Thread t = new Thread(delegate()
+            {
+                string error = null;
+                string drive = null;
+                try
+                {
+                    drive = _mount.Mount(ip, port, drivePref, LogThreadSafe);
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        _busy = false;
+                        if (error == null)
+                        {
+                            SetStatus("Montado em " + drive, Color.FromArgb(20, 130, 60));
+                            SetState(true);
+                            UpdateTray("PS5 montado em " + drive);
+                            if (WindowState == FormWindowState.Minimized || Visible == false)
+                            {
+                                Balloon("PS5 montado", "Unidade " + drive + " pronta para usar.");
+                            }
+                        }
+                        else
+                        {
+                            SetStatus("Falha ao montar", Color.FromArgb(180, 40, 40));
+                            SetState(false);
+                            Log("ERRO: " + error.Replace("\n", " "));
+                            MessageBox.Show(this, error, "Ps5FtpDrive",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    });
+                }
+                catch
+                {
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        internal void BeginUnmount()
+        {
+            if (_busy) return;
+            if (!_mount.IsMounted)
+            {
+                SetStatus("Desconectado", Color.Gray);
+                return;
+            }
+
+            _busy = true;
+            SetState(true);
+            SetStatus("Desmontando...", Color.FromArgb(200, 120, 0));
+
+            Thread t = new Thread(delegate()
+            {
+                _mount.Unmount(LogThreadSafe);
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        _busy = false;
+                        SetStatus("Desconectado", Color.Gray);
+                        SetState(false);
+                        UpdateTray("Ps5FtpDrive - desconectado");
+                    });
+                }
+                catch
+                {
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        internal void BeginAutoMount()
+        {
+            BeginMount();
+        }
+
+        private void OpenDrive()
+        {
+            if (!_mount.IsMounted) return;
+            try
+            {
+                Process.Start("explorer.exe", "\"" + _mount.Drive + "\\\"");
+            }
+            catch (Exception ex)
+            {
+                Log("Nao consegui abrir a pasta: " + ex.Message);
+            }
+        }
+
+        private void UpdateTray(string text)
+        {
+            if (text.Length > 63) text = text.Substring(0, 63);
+            _tray.Text = text;
+        }
+
+        private void Balloon(string title, string text)
+        {
+            if (_balloonShown) return;
+            _balloonShown = true;
+            try
+            {
+                _tray.ShowBalloonTip(3000, title, text, ToolTipIcon.Info);
+            }
+            catch
+            {
+            }
+        }
+
+        // ==================================================================
+        // Janela / bandeja
+        // ==================================================================
+        internal void ShowWindow()
+        {
+            ShowInTaskbar = true;
+            Opacity = 1;
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+            BringToFront();
+        }
+
+        private void OnFormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (_exiting) return;
+
+            if (e.CloseReason == CloseReason.WindowsShutDown || e.CloseReason == CloseReason.TaskManagerClosing)
+            {
+                _exiting = true;
+                _mount.Unmount(delegate { });
+                return;
+            }
+
+            if (_mount.IsMounted && !_busy)
+            {
+                // fecha para a bandeja: a unidade continua montada
+                e.Cancel = true;
+                Hide();
+                ShowInTaskbar = false;
+                Balloon("Ainda rodando", "A unidade continua montada. Use o icone na bandeja para desconectar.");
+                return;
+            }
+
+            _exiting = true;
+            _mount.Unmount(delegate { });
+            _tray.Visible = false;
+        }
+
+        internal void ExitApp()
+        {
+            _exiting = true;
+            if (_mount.IsMounted) _mount.Unmount(LogThreadSafe);
+            _tray.Visible = false;
+            Close();
+        }
+
+        // ==================================================================
+        // Log
+        // ==================================================================
+        private void LogThreadSafe(string message)
+        {
+            try
+            {
+                BeginInvoke((MethodInvoker)delegate { Log(message); });
+            }
+            catch
+            {
+            }
+        }
+
+        private void Log(string message)
+        {
+            if (_log == null) return;
+            string line = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + message;
+            _log.AppendText(line + Environment.NewLine);
+
+            if (_log.Lines.Length > 400)
+            {
+                string[] keep = new string[250];
+                Array.Copy(_log.Lines, _log.Lines.Length - 250, keep, 0, 250);
+                _log.Lines = keep;
+            }
+        }
+
+        private static bool IsValidIp(string text)
+        {
+            System.Net.IPAddress addr;
+            if (!System.Net.IPAddress.TryParse(text, out addr)) return false;
+            return addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork;
+        }
+    }
+}

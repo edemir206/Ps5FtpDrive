@@ -1,150 +1,84 @@
 # Ps5FtpDrive
 
-**A raiz do PS5 (via `ftpsrv.elf`) montada como uma unidade de rede no Windows.**
-Abra, edite, renomeie e apague arquivos de qualquer programa — Notepad, VS Code, Explorer — sem precisar de cliente FTP.
+**Um único `Ps5FtpDrive.exe`: digite o IP do PS5, clique em Montar, e a raiz do console aparece como uma unidade de rede (`P:`) no Windows.**
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Ps5FtpDrive montado" width="520" />
+</p>
+
+Abre, edita e organiza arquivos direto no Notepad, VS Code ou Explorer — sem cliente FTP, sem arrastar para cá e para lá.
+
+---
+
+## Como usar
+
+1. Dê duplo clique em **`Ps5FtpDrive.exe`**.
+2. Confirme o **IP do PS5** (ex.: `192.168.100.113`) e a porta (`2121`).
+3. Clique em **Montar**.
+
+Pronto: a unidade escolhida (automática = primeira livre, a partir de `P:`) abre com a raiz do PS5.
+
+| Para... | Faça |
+|---|---|
+| Trocar o IP | clique em **Desmontar**, edite o campo, **Montar** (a última configuração fica salva) |
+| Desconectar | **Desmontar** |
+| Sair de verdade | feche a janela com a unidade desmontada, ou use **Sair** no ícone da bandeja |
+
+Com a unidade montada, fechar a janela **não desmonta**: o app vai para a bandeja e continua servindo a unidade. Use o ícone na bandeja para abrir a pasta, desmontar ou sair. Abrir o EXE novamente apenas traz a janela de volta.
+
+---
+
+## Primeira execução
+
+O EXE já vem com tudo dentro:
+
+- **rclone** (embutido) — extraído para `%APPDATA%\Ps5FtpDrive\bin\rclone.exe` no primeiro uso;
+- **WinFsp** (embutido) — o driver que cria a unidade. Na primeira vez o Windows pede **administrador** (UAC) para instalar. É uma vez por máquina.
+
+Depois disso, nenhuma dependência, nenhum instalador, nenhum Python. Para usar em outra máquina, **copie só o EXE**.
+
+---
+
+## Opções
+
+- **Unidade** — "Automática (primeira livre)" ou uma letra específica.
+- **Montar automaticamente quando o Windows iniciar** — cria uma entrada em `HKCU\...\Run` com `--autostart`. Ao ligar o PC, o app monta em segundo plano e fica só na bandeja.
+
+Configurações e logs ficam em **`%APPDATA%\Ps5FtpDrive`**:
 
 ```
-P:\  →  [proxy local 127.0.0.1:2122]  →  ftpsrv.elf  192.168.100.113:2121
+settings.ini    IP, porta, unidade, autostart
+rclone.conf     gerado a cada montagem (aponta para o tradutor interno)
+mount.log       log do rclone
+proxy.log       correções feitas pelo tradutor FTP
+bin\rclone.exe  extraído do EXE
 ```
 
 ---
 
-## O problema que isso resolve
+## Por que existe um "tradutor FTP" dentro do app
 
-O `ftpsrv.elf` do PS5 responde `226` para `MKD`, `RMD`, `RNFR` e `RNTO`, mas o protocolo FTP exige `257` / `250` / `350` / `250`. Todo cliente sério lê isso como falha — no Windows Explorer aparece:
+O `ftpsrv.elf` do PS5 responde `226` para `MKD`, `RMD`, `RNFR` e `RNTO`, mas o protocolo FTP exige `257` / `250` / `350` / `250` (e `250` para `DELE`). Todo cliente trata isso como erro — no Windows vira:
 
 > *"The request could not be performed because of an I/O device error."*
 
-…mesmo a pasta/renomeação **tendo sido criada no PS5**. Além disso, o suporte nativo do Explorer a FTP é limitado (sem edição real, sem letra de unidade, lento).
+…mesmo a pasta tendo sido criada no console.
 
-A solução tem três peças:
+O app sobe um proxy **no próprio processo**, em `127.0.0.1:<porta livre>`, que fala com o PS5 e corrige apenas esses códigos (registrando cada correção no `proxy.log`):
 
-| Peça | Papel |
-|---|---|
-| `bin/ps5-ftp-proxy.exe` | Escuta em `127.0.0.1:2122`, repassa tudo para o PS5 e **reescreve só esses códigos de resposta** (e as respostas PASV/EPSV). O PS5 não é modificado. |
-| `bin/rclone.exe` + WinFsp | Transformam o FTP em uma unidade de rede de verdade (`P:`). |
-| `config.ini` | IP, porta, letra da unidade — tudo em um só lugar. |
+```
+P:\  ->  rclone  ->  proxy interno (127.0.0.1)  ->  ftpsrv.elf  192.168.100.113:2121
+```
+
+Nada é instalado ou modificado no PS5.
 
 ---
 
 ## Requisitos
 
 - Windows 10/11 (x64)
-- PS5 ligado, na mesma rede, com o payload **`ftpsrv.elf`** rodando (porta 2121)
-- Administrador **uma vez** (só para instalar o WinFsp)
-
-Não precisa de Python, .NET SDK, Visual Studio nem winget. O tradutor é compilado com o `csc.exe` que já existe em qualquer Windows.
-
----
-
-## Instalação (máquina nova)
-
-1. Copie esta pasta para o computador (ex.: `Desktop\projetos\Ps5FtpDrive`).
-2. Abra `config.ini` e ajuste o **IP do PS5** (e a letra da unidade, se quiser).
-3. Dê duplo clique em **`instalar.cmd`** e aceite a elevação.
-
-O instalador:
-
-- instala o **WinFsp** (via winget ou direto do GitHub);
-- baixa o **rclone** para `bin\`;
-- compila o **tradutor FTP** (`build.ps1`);
-- gera o `rclone.conf` local (nada é gravado na configuração global do rclone);
-- cria os atalhos na Área de Trabalho e um atalho de boot;
-- testa a conexão com o PS5 e mostra a raiz lida.
-
----
-
-## Uso diário
-
-| Atalho | O que faz |
-|---|---|
-| **PS5 (P)** | Monta a raiz do PS5 em `P:` e abre o Explorer |
-| **Desmontar PS5** | Desmonta a unidade e encerra o tradutor |
-| **PS5 auto** (pasta Iniciar) | Monta sozinho quando o Windows liga |
-
-Também dá para rodar direto:
-
-```bat
-montar-ps5.cmd        :: monta e mostra erros na tela
-desmontar-ps5.cmd     :: desmonta
-build.bat             :: recompila o tradutor depois de alterar src\
-```
-
-### Exemplos
-
-```powershell
-notepad P:\data\PS5LM\settings.json     # abre e salva de volta
-code P:\data\PS5LM                      # pasta inteira no VS Code
-copy .\build.pkg P:\data\pkg\           # arrastar/soltar também funciona
-```
-
----
-
-## Configuração (`config.ini`)
-
-```ini
-ps5_ip=192.168.100.113   ; IP do PS5
-ps5_port=2121            ; porta do ftpsrv.elf
-drive=P:                 ; letra da unidade
-proxy_port=2122          ; porta local do tradutor
-```
-
-Se o PS5 usar usuário/senha (não é o caso do `ftpsrv` padrão, que aceita anônimo), gere a senha ofuscada e cole no `rclone.conf`:
-
-```bat
-bin\rclone.exe obscure "SUA_SENHA"
-```
-
-```ini
-[ps5]
-type = ftp
-host = 127.0.0.1
-port = 2122
-user = SEU_USUARIO
-pass = COLE_AQUI_O_RESULTADO_DO_OBSCURE
-```
-
-> A chave `pass` precisa existir e conter um valor ofuscado, mesmo para senha vazia — senão o rclone falha com *"input too short when revealing password"*. O instalador já grava o valor correto para acesso anônimo.
-
----
-
-## Estrutura
-
-```
-Ps5FtpDrive\
-├─ instalar.cmd / instalar.ps1   instalação
-├─ montar-ps5.cmd / .vbs         monta a unidade
-├─ desmontar-ps5.cmd             desmonta
-├─ auto-ps5.vbs                  versão para o boot
-├─ build.bat / build.ps1         compila o tradutor
-├─ config.ini                    configuração
-├─ rclone.conf                   gerado na instalação
-├─ src\Ps5FtpProxy.cs            código do tradutor
-├─ bin\                          rclone.exe + ps5-ftp-proxy.exe
-└─ logs\                         ps5-mount.log, ps5-proxy.log
-```
-
----
-
-## Solução de problemas
-
-**A unidade não monta / mensagem "PS5 não respondeu"**
-Ligue o PS5 e confira se o `ftpsrv.elf` está rodando. Teste no navegador: `ftp://192.168.100.113:2121/`. Confirme o IP em `config.ini`.
-
-**Erro "I/O device error" ao criar pasta ou renomear**
-O tradutor não está rodando ou está com porta errada. Rode `desmontar-ps5.cmd` e monte de novo; veja `logs\ps5-proxy.log` — cada correção aparece como `MKD: 226 ... -> 257 ...`.
-
-**A unidade ficou "morta" depois de reiniciar o PS5**
-`Desmontar PS5` e depois `PS5 (P)`. Se insistir, reinicie o Windows (o WinFsp libera o ponto de montagem).
-
-**P: já está em uso**
-Mude `drive=` em `config.ini` para `Q:`, `R:` etc. e rode `instalar.cmd` de novo (recria os atalhos com o nome novo).
-
-**Arquivos grandes / cópia lenta**
-O PS5 tem Wi-Fi/CPU modestos: ~2–6 MB/s é normal. O cache de escrita do rclone fica em `%LOCALAPPDATA%\rclone\vfs`; use `--vfs-cache-max-size` no `montar-ps5.cmd` se quiser limitar.
-
-**Rebobinar do zero**
-`desmontar-ps5.cmd`, apague `logs\` e `rclone.conf`, rode `instalar.cmd`.
+- PS5 ligado, na mesma rede, com o payload **`ftpsrv.elf`** ativo na porta 2121
+- Administrador **uma vez** (instalação do WinFsp)
 
 ---
 
@@ -154,34 +88,66 @@ A unidade expõe a **raiz** do PS5. Não escreva, renomeie nem apague nada em:
 
 `system`, `system_data`, `system_ex`, `preinst`, `preinst2`, `update`, `app_temp*`, `app_tmp`, `mnt`, `devlog`, `devbin`, `original_*`
 
-Isso pode inutilizar o console. Trabalhe em `\data`, `\user`, e nas pastas de homebrew/jogos (`\data\pkg`, `\data\PS5LM`...).
+Isso pode inutilizar o console. Trabalhe em `\data`, `\user` e nas pastas de homebrew/jogos.
 
 ---
 
-## Detalhes técnicos
+## Solução de problemas
 
-O tradutor (`src/Ps5FtpProxy.cs`, ~12 KB, `winexe`) faz quatro coisas:
+**"O PS5 não respondeu em 192.168.x.x:2121"**
+Console desligado, IP errado ou `ftpsrv.elf` não está rodando. Teste no navegador: `ftp://192.168.100.113:2121/`.
 
-1. **Relay do canal de controle** — one thread por direção, linha por linha.
-2. **Correção de códigos** — guarda o último verbo enviado pelo cliente e converte `226` em `257` (MKD), `250` (RMD/DELE/RNTO) ou `350` (RNFR). Só nesses verbos; `226` de transferência (`STOR`/`RETR`/`LIST`) passa intacto.
-3. **PASV/EPSV** — abre um listener local em `127.0.0.1:0`, reescreve o `227`/`229` com a porta local e, quando o cliente conecta, abre a conexão real com o PS5 e faz o pump nos dois sentidos (`shutdown(Send)` no fim para sinalizar EOF).
-4. **Instância única** — se a porta já estiver ocupada, sai silenciosamente (o script pode chamar sem medo).
+**Erro de I/O ao criar pasta ou renomear**
+Veja `%APPDATA%\Ps5FtpDrive\proxy.log`. Ele deve mostrar linhas como `MKD: 226 Directory created -> 257 Directory created`. Se o arquivo não existir, o proxy não subiu — feche o app (bandeja → Sair) e abra de novo.
 
-Flags do mount usadas (`montar-ps5.cmd`):
+**UAC cancelado na primeira execução**
+O WinFsp não foi instalado. Rode de novo e aceite; ou instale manualmente em <https://winfsp.dev>.
 
-| Flag | Por quê |
-|---|---|
-| `--network-mode` | aparece como unidade de rede, sem exigir permissões de volume |
-| `--vfs-cache-mode writes` | escrita em cache + upload atômico (`.partial` + rename) |
-| `--links` | symlinks do PS5 viram arquivos em vez de erro |
-| `--dir-cache-time 30s` | listagens rápidas no Explorer |
-| `--transfers/--checkers 2` | o `ftpsrv` não gosta de muitas conexões simultâneas |
+**A unidade ficou "presa" depois de reiniciar o PS5**
+Desmonte e monte de novo. Em último caso, reinicie o Windows (o WinFsp libera o ponto de montagem).
+
+**Antivírus reclamando do EXE**
+Ele é um executável .NET compilado localmente e contém dois binários legítimos embutidos (rclone e o instalador do WinFsp). Se preferir, compile você mesmo (veja abaixo) — o código-fonte está em `src\`.
+
+**Quero começar do zero**
+Bandeja → Sair, apague `%APPDATA%\Ps5FtpDrive` e abra o EXE de novo.
 
 ---
 
-## Desinstalar
+## Compilar a partir do código
 
-1. `desmontar-ps5.cmd`
-2. Apague os atalhos `PS5 (P)`, `Desmontar PS5` (Área de Trabalho) e `PS5 auto` (pasta Iniciar).
-3. Apague esta pasta.
-4. Opcional: Configurações → Aplicativos → desinstalar **WinFsp** e **rclone**.
+Requer apenas o **.NET Framework 4.x** (o `csc.exe` que já existe no Windows).
+
+```bat
+build.bat
+```
+
+O script baixa uma vez o rclone e o instalador do WinFsp para `vendor\`, e gera `Ps5FtpDrive.exe` (~33 MB) com os dois embutidos, mais ícone e manifesto.
+
+### Estrutura
+
+```
+Ps5FtpDrive\
+├─ Ps5FtpDrive.exe          o aplicativo (tudo embutido)
+├─ build.bat / build.ps1    compilação
+├─ src\
+│  ├─ Program.cs            entrada, instância única
+│  ├─ MainForm.cs           interface (WinForms) e bandeja
+│  ├─ MountController.cs    orquestra proxy -> rclone -> unidade
+│  ├─ FtpProxy.cs           tradutor de respostas do ftpsrv
+│  ├─ Deps.cs               extrai rclone / instala WinFsp
+│  ├─ Settings.cs           preferências e autostart
+│  └─ JobObject.cs          rclone morre junto com o app
+├─ assets\                  ícone e manifesto
+├─ docs\                    screenshot
+└─ vendor\                  rclone.zip + winfsp.msi (baixados no build)
+```
+
+### Detalhes que valem saber
+
+- **Instância única**: abrir o EXE com ele já rodando apenas mostra a janela (Mutex + evento nomeado).
+- **Job Object** com `KILL_ON_JOB_CLOSE`: se o app morrer de qualquer forma, o rclone é encerrado junto e a unidade não fica órfã.
+- **Unidade automática**: primeira letra livre de `P:` a `Z:` (depois `D:` a `O:`), checando `DriveInfo`.
+- **Escrita segura**: `--vfs-cache-mode writes` (o rclone grava em `.partial` e renomeia), com `--vfs-write-back 2s`.
+- **Desmontagem graciosa**: via `rclone rc mount/unmount` (flush do cache antes de sair).
+- **`pass` ofuscado**: senha vazia precisa ir como `tV7oaJn3TlEblv82TS7qbA`, senão o rclone falha com *"input too short when revealing password"*.
