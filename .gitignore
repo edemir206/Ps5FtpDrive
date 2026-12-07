@@ -1,0 +1,5 @@
+bin/
+logs/
+rclone.conf
+*.lnk
+*.log
