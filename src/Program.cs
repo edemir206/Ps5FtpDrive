@@ -21,6 +21,7 @@ namespace Ps5FtpDrive
 
             string ipArg = GetValue(args, "--ip");
             string portArg = GetValue(args, "--port");
+            string pathArg = GetValue(args, "--path");
 
             bool created;
             using (Mutex mutex = new Mutex(true, MutexName, out created))
@@ -37,6 +38,7 @@ namespace Ps5FtpDrive
 
                 Settings settings = Settings.Load();
                 if (!string.IsNullOrEmpty(ipArg)) settings.Ip = ipArg;
+                if (!string.IsNullOrEmpty(pathArg)) settings.RemotePath = MountController.NormalizePath(pathArg);
                 if (!string.IsNullOrEmpty(portArg))
                 {
                     int p;

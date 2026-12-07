@@ -28,9 +28,14 @@ namespace Ps5FtpDrive
         private TextBox _log;
         private CheckBox _chkAuto;
         private NotifyIcon _tray;
+        private System.Windows.Forms.Timer _watch;
         private bool _busy;
         private bool _exiting;
         private bool _balloonShown;
+        private bool _checking;
+        private bool _offline;
+        private bool _wantMounted;
+        private DateTime _lastRemount = DateTime.MinValue;
 
         internal MainForm(Settings settings, bool startHidden)
         {
@@ -204,6 +209,10 @@ namespace Ps5FtpDrive
             FormClosing += OnFormClosing;
             AcceptButton = _btnMount;
 
+            _watch = new System.Windows.Forms.Timer();
+            _watch.Interval = 6000;
+            _watch.Tick += delegate { OnWatchTick(); };
+
             ResumeLayout(false);
         }
 
@@ -339,6 +348,11 @@ namespace Ps5FtpDrive
 
         internal void BeginMount()
         {
+            BeginMount(false);
+        }
+
+        internal void BeginMount(bool silent)
+        {
             if (_busy) return;
 
             string ip = _ip.Text.Trim();
@@ -399,6 +413,9 @@ namespace Ps5FtpDrive
                                 Color.FromArgb(20, 130, 60));
                             SetState(true);
                             UpdateTray("PS5 " + where + " em " + drive);
+                            _offline = false;
+                            _wantMounted = true;
+                            _watch.Start();
                             if (WindowState == FormWindowState.Minimized || Visible == false)
                             {
                                 Balloon("PS5 montado", "Unidade " + drive + " pronta.");
@@ -409,8 +426,16 @@ namespace Ps5FtpDrive
                             SetStatus("Falha ao montar", Color.FromArgb(180, 40, 40));
                             SetState(false);
                             Log("ERRO: " + error.Replace("\n", " "));
-                            MessageBox.Show(this, error, "Ps5FtpDrive",
-                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+                            if (silent)
+                            {
+                                _watch.Start();
+                            }
+                            else
+                            {
+                                MessageBox.Show(this, error, "Ps5FtpDrive",
+                                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            }
                         }
                     });
                 }
@@ -435,6 +460,10 @@ namespace Ps5FtpDrive
             SetState(true);
             SetStatus("Desmontando...", Color.FromArgb(200, 120, 0));
 
+            _wantMounted = false;
+            _watch.Stop();
+            _offline = false;
+
             Thread t = new Thread(delegate()
             {
                 _mount.Unmount(LogThreadSafe);
@@ -458,7 +487,99 @@ namespace Ps5FtpDrive
 
         internal void BeginAutoMount()
         {
-            BeginMount();
+            BeginMount(true);
+        }
+
+        // ==================================================================
+        // Vigia: PS5 caiu / voltou
+        // ==================================================================
+        private void OnWatchTick()
+        {
+            if (_busy || _checking || !_wantMounted) return;
+
+            _checking = true;
+            bool rcloneAlive = _mount.ProcessRunning;
+
+            ThreadPool.QueueUserWorkItem(delegate(object state)
+            {
+                bool up = _mount.IsHealthy(2500);
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        _checking = false;
+                        OnWatchResult(up, rcloneAlive);
+                    });
+                }
+                catch
+                {
+                    _checking = false;
+                }
+            });
+        }
+
+        private void OnWatchResult(bool ps5Up, bool rcloneAlive)
+        {
+            if (!_wantMounted) return;
+
+            // PS5 fora do ar
+            if (!ps5Up)
+            {
+                if (!_offline)
+                {
+                    _offline = true;
+                    SetStatus("PS5 desconectado — aguardando voltar...", Color.FromArgb(200, 120, 0));
+                    UpdateTray("PS5 offline - aguardando");
+                    Log("O PS5 parou de responder. A unidade continua montada e volta sozinha quando o console voltar.");
+                }
+                return;
+            }
+
+            // PS5 respondeu
+            if (_offline)
+            {
+                _offline = false;
+                Log("PS5 respondeu de novo. Atualizando a unidade...");
+                SetStatus("Reconectando...", Color.FromArgb(200, 120, 0));
+                ThreadPool.QueueUserWorkItem(delegate(object state)
+                {
+                    bool ok = false;
+                    if (rcloneAlive) ok = _mount.RefreshVfs();
+                    try
+                    {
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            if (!_wantMounted) return;
+                            if (ok || _mount.ProcessRunning)
+                            {
+                                string where = _settings.RemotePath.Length == 0
+                                    ? "/" : "/" + _settings.RemotePath;
+                                SetStatus("Montado em " + _mount.Drive + "   (" + where + ")",
+                                    Color.FromArgb(20, 130, 60));
+                                UpdateTray("PS5 " + where + " em " + _mount.Drive);
+                                Log("Conexao restabelecida.");
+                                if (WindowState == FormWindowState.Minimized || Visible == false)
+                                {
+                                    Balloon("PS5 voltou", "A unidade " + _mount.Drive + " esta disponivel de novo.");
+                                }
+                            }
+                        });
+                    }
+                    catch
+                    {
+                    }
+                });
+            }
+
+            // o processo do rclone morreu (ou nunca subiu): refaz o mount
+            if (!rcloneAlive && !_mount.ProcessRunning && !_busy &&
+                (DateTime.Now - _lastRemount).TotalSeconds > 12)
+            {
+                _lastRemount = DateTime.Now;
+                Log("Remontando a unidade...");
+                SetStatus("Remontando...", Color.FromArgb(200, 120, 0));
+                BeginMount(true);
+            }
         }
 
         private void OpenDrive()
@@ -535,6 +656,8 @@ namespace Ps5FtpDrive
         internal void ExitApp()
         {
             _exiting = true;
+            _wantMounted = false;
+            if (_watch != null) _watch.Stop();
             if (_mount.IsMounted) _mount.Unmount(LogThreadSafe);
             _tray.Visible = false;
             Close();
@@ -565,6 +688,19 @@ namespace Ps5FtpDrive
                 string[] keep = new string[250];
                 Array.Copy(_log.Lines, _log.Lines.Length - 250, keep, 0, 250);
                 _log.Lines = keep;
+            }
+
+            try
+            {
+                string file = Path.Combine(Settings.Dir, "app.log");
+                FileInfo fi = new FileInfo(file);
+                if (fi.Exists && fi.Length > 512 * 1024) fi.Delete();
+                File.AppendAllText(file,
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "  " + message +
+                    Environment.NewLine);
+            }
+            catch
+            {
             }
         }
 

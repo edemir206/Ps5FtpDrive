@@ -43,6 +43,26 @@ Depois disso, nenhuma dependência, nenhum instalador, nenhum Python. Para usar 
 
 ---
 
+## Se o PS5 desligar, dormir ou cair a rede
+
+A unidade **não é desmontada**: a letra `P:` continua lá. O que muda é que as operações passam a falhar rápido (8 s para conectar, 30 s por leitura) em vez de travar por minutos — antes o padrão do rclone era 1 minuto por tentativa.
+
+O app verifica o console a cada 6 segundos com um **teste de FTP de verdade** (espera o banner `220` pelo tradutor interno), e não apenas um ping/TCP. Isso pega também o caso do PS5 **em repouso**, que às vezes aceita a conexão TCP mas não responde nada:
+
+| Situação | O que aparece |
+|---|---|
+| Console desligado / em repouso | status laranja **"PS5 desconectado — aguardando voltar..."**, ícone da bandeja em `PS5 offline` |
+| Console volta | **"Reconectando..."** → limpa o cache do rclone → volta a verde **"Montado em P: (/data/homebrew)"** |
+| Componente de montagem caiu | **"Remontando..."** e a unidade volta sozinha |
+
+Depois que o console volta, um `F5` no Explorer (ou reabrir a pasta) atualiza a listagem — o cache de diretórios do rclone tem 30 s.
+
+**Única coisa que não se recupera sozinha:** se o PS5 pegar **outro IP** (DHCP) depois de reiniciar. Aí é **Desmontar** → corrigir o IP → **Montar**. Dica: fixe o IP do console no roteador.
+
+Se você estiver salvando um arquivo no exato momento da queda, o rclone guarda a escrita no cache e tenta enviar de novo; se não conseguir, registra o erro em `%APPDATA%\Ps5FtpDrive\mount.log` e o arquivo permanece no cache local.
+
+---
+
 ## Opções
 
 - **Pasta no PS5** — `/` (raiz) ou qualquer subpasta: `data`, `data/homebrew`, `user`, `data/PS5LM`… O caminho é normalizado (aceita `\` ou `/`, com ou sem barra no início) e **verificado no console antes de montar** — se não existir, o app avisa em vez de criar uma unidade vazia. O nome do volume vira `PS5 <pasta>`.
@@ -156,6 +176,7 @@ Ps5FtpDrive\
 - **Subpasta**: o mount usa `ps5:<pasta>` (ex.: `ps5:data/homebrew`); antes disso um `rclone lsf` confirma que a pasta existe e responde.
 - **Navegador de pastas**: abre um proxy próprio em outra porta livre e usa `rclone lsf --dirs-only` para listar; fecha o proxy ao sair do diálogo.
 - **Job Object** com `KILL_ON_JOB_CLOSE`: se o app morrer de qualquer forma, o rclone é encerrado junto e a unidade não fica órfã.
+- **Vigia**: timer de 6 s; cada verificação abre uma conexão no proxy interno e espera o banner FTP (2,5 s). Em queda, `--contimeout 8s --timeout 30s` fazem as operações falharem rápido; na volta, `rclone rc vfs/refresh` limpa o cache. Se o processo do rclone morreu, o mount é refeito (com trava de 12 s entre tentativas).
 - **Unidade automática**: primeira letra livre de `P:` a `Z:` (depois `D:` a `O:`), checando `DriveInfo`.
 - **Escrita segura**: `--vfs-cache-mode writes` (o rclone grava em `.partial` e renomeia), com `--vfs-write-back 2s`.
 - **Desmontagem graciosa**: via `rclone rc mount/unmount` (flush do cache antes de sair).

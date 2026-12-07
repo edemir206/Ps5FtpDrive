@@ -26,6 +26,61 @@ namespace Ps5FtpDrive
         public bool IsMounted { get { return _drive != null; } }
         public string Drive { get { return _drive; } }
 
+        /// <summary>O processo do rclone ainda esta vivo?</summary>
+        public bool ProcessRunning { get { return _rclone != null && !_rclone.HasExited; } }
+
+        /// <summary>
+        /// Saude real do console: conecta no proxy interno e espera o banner FTP (220).
+        /// Pega tambem o caso "ligado mas travado" (ex.: PS5 em repouso), em que o
+        /// TCP aceita a conexao mas o ftpsrv nao responde.
+        /// </summary>
+        public bool IsHealthy(int timeoutMs)
+        {
+            if (_proxy == null) return false;
+            TcpClient c = new TcpClient();
+            try
+            {
+                IAsyncResult ar = c.BeginConnect(IPAddress.Loopback, _proxy.LocalPort, null, null);
+                if (!ar.AsyncWaitHandle.WaitOne(timeoutMs)) return false;
+                c.EndConnect(ar);
+                c.ReceiveTimeout = timeoutMs;
+
+                byte[] buf = new byte[16];
+                int n = c.GetStream().Read(buf, 0, buf.Length);
+                return n > 0;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                try { c.Close(); } catch { }
+            }
+        }
+
+        /// <summary>Limpa o cache de diretorios do mount (usado quando o PS5 volta).</summary>
+        public bool RefreshVfs()
+        {
+            if (_rclone == null || _rclone.HasExited || _rcPort == 0) return false;
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(Settings.RcloneExe,
+                    "rc --rc-addr 127.0.0.1:" + _rcPort.ToString(CultureInfo.InvariantCulture) + " vfs/refresh");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                using (Process p = Process.Start(psi))
+                {
+                    p.WaitForExit(8000);
+                    return p.ExitCode == 0;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         // ------------------------------------------------------------------
         // Monte
         // ------------------------------------------------------------------
@@ -130,6 +185,10 @@ namespace Ps5FtpDrive
             args.Add("--transfers"); args.Add("2");
             args.Add("--checkers"); args.Add("2");
             args.Add("--buffer-size"); args.Add("16M");
+            // falhar rapido quando o PS5 desaparece (padrao do rclone: 1min/5min de espera)
+            args.Add("--contimeout"); args.Add("8s");
+            args.Add("--timeout"); args.Add("30s");
+            args.Add("--low-level-retries"); args.Add("3");
             args.Add("--log-level"); args.Add("INFO");
             args.Add("--log-file"); args.Add(Settings.MountLog);
             args.Add("--rc");
