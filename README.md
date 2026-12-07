@@ -4,6 +4,8 @@
 
 <p align="center">
   <img src="docs/screenshot.png" alt="Ps5FtpDrive montado em /data/homebrew" width="520" />
+  <br/>
+  <sub>painel de detalhes omitido na captura</sub>
 </p>
 
 Abre, edita e organiza arquivos direto no Notepad, VS Code ou Explorer — sem cliente FTP, sem arrastar para cá e para lá. Pode montar a raiz do console ou **apenas uma pasta** (ex.: `/data`, `/data/homebrew`).
