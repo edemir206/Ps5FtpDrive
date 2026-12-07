@@ -1,0 +1,73 @@
+name: Release
+
+# Compila o Ps5FtpDrive.exe e publica na Release quando uma tag "v*" e enviada.
+# Tambem pode ser rodado na mao (Actions -> Release -> Run workflow) para gerar
+# apenas o artifact, sem criar Release.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          if (-not (Test-Path $csc)) { throw "csc.exe nao encontrado no runner." }
+          & $csc /? 2>&1 | Select-Object -First 1
+          "Tag: ${{ github.ref_type }} ${{ github.ref_name }}"
+
+      - name: Build Ps5FtpDrive.exe
+        shell: pwsh
+        run: |
+          ./build.ps1
+          if (-not (Test-Path Ps5FtpDrive.exe)) { throw "Ps5FtpDrive.exe nao foi gerado." }
+
+          $size = (Get-Item Ps5FtpDrive.exe).Length
+          "Tamanho: {0:N1} MB" -f ($size / 1MB)
+
+          # ~33 MB: se vier muito menor, os recursos (rclone/WinFsp) nao entraram
+          if ($size -lt 20MB) { throw "EXE pequeno demais ($size bytes): recursos nao embutidos?" }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ps5FtpDrive-exe
+          path: Ps5FtpDrive.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create or update release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag --repo "${{ github.repository }}" *> $null
+
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag ja existe: atualizando o anexo."
+            gh release upload $tag Ps5FtpDrive.exe --clobber --repo "${{ github.repository }}"
+          } else {
+            Write-Host "Criando release $tag."
+            gh release create $tag Ps5FtpDrive.exe `
+              --repo "${{ github.repository }}" `
+              --title "Ps5FtpDrive $tag" `
+              --generate-notes
+          }
+
+          gh release view $tag --repo "${{ github.repository }}" --json url
