@@ -8,6 +8,10 @@
 
 Abre, edita e organiza arquivos direto no Notepad, VS Code ou Explorer — sem cliente FTP, sem arrastar para cá e para lá. Pode montar a raiz do console ou **apenas uma pasta** (ex.: `/data`, `/data/homebrew`).
 
+## Download
+
+Baixe o `Ps5FtpDrive.exe` mais recente em **[Releases](../../releases/latest)**. É um arquivo único (~33 MB) com tudo embutido — não precisa instalar nada, exceto o WinFsp na primeira execução, que o próprio app instala.
+
 ---
 
 ## Como usar
