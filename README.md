@@ -13,7 +13,7 @@ Abre, edita e organiza arquivos direto no Notepad, VS Code ou Explorer — sem c
 ## Como usar
 
 1. Dê duplo clique em **`Ps5FtpDrive.exe`**.
-2. Confirme o **IP do PS5** (ex.: `192.168.100.113`) e a porta (`2121`).
+2. Confirme o **IP do PS5** (ex.: `192.168.1.100`) e a porta (`2121`).
 3. Em **Pasta no PS5**, deixe `/` para a raiz ou informe a pasta desejada — ou clique em **Escolher...** para navegar pelas pastas do console.
 4. Clique em **Montar**.
 
@@ -40,6 +40,16 @@ O EXE já vem com tudo dentro:
 - **WinFsp** (embutido) — o driver que cria a unidade. Na primeira vez o Windows pede **administrador** (UAC) para instalar. É uma vez por máquina.
 
 Depois disso, nenhuma dependência, nenhum instalador, nenhum Python. Para usar em outra máquina, **copie só o EXE**.
+
+---
+
+## Aviso legal
+
+- Este é um projeto **não oficial**, sem qualquer vínculo, patrocínio ou endosso da Sony Interactive Entertainment.
+- "PlayStation" e "PS5" são **marcas** da Sony Interactive Entertainment Inc., usadas aqui apenas de forma descritiva (compatibilidade).
+- O projeto **não contém** código da Sony, chaves, firmware, SDK, exploits ou qualquer forma de contorno de proteção. Ele apenas conversa por **FTP** com o `ftpsrv.elf` que **você** já executa no console.
+- Não há qualquer funcionalidade de pirataria: nada aqui copia, descriptografa ou instala jogos.
+- Código próprio sob licença **MIT** (`LICENSE`); as dependências embutidas (rclone e WinFsp) e suas licenças estão em `THIRD_PARTY_NOTICES.md`.
 
 ---
 
@@ -93,7 +103,7 @@ O `ftpsrv.elf` do PS5 responde `226` para `MKD`, `RMD`, `RNFR` e `RNTO`, mas o p
 O app sobe um proxy **no próprio processo**, em `127.0.0.1:<porta livre>`, que fala com o PS5 e corrige apenas esses códigos (registrando cada correção no `proxy.log`):
 
 ```
-P:\  ->  rclone  ->  proxy interno (127.0.0.1)  ->  ftpsrv.elf  192.168.100.113:2121
+P:\  ->  rclone  ->  proxy interno (127.0.0.1)  ->  ftpsrv.elf  192.168.1.100:2121
 ```
 
 Nada é instalado ou modificado no PS5.
@@ -121,7 +131,7 @@ Isso pode inutilizar o console. Trabalhe em `\data`, `\user` e nas pastas de hom
 ## Solução de problemas
 
 **"O PS5 não respondeu em 192.168.x.x:2121"**
-Console desligado, IP errado ou `ftpsrv.elf` não está rodando. Teste no navegador: `ftp://192.168.100.113:2121/`.
+Console desligado, IP errado ou `ftpsrv.elf` não está rodando. Teste no navegador: `ftp://192.168.1.100:2121/`.
 
 **Erro de I/O ao criar pasta ou renomear**
 Veja `%APPDATA%\Ps5FtpDrive\proxy.log`. Ele deve mostrar linhas como `MKD: 226 Directory created -> 257 Directory created`. Se o arquivo não existir, o proxy não subiu — feche o app (bandeja → Sair) e abra de novo.

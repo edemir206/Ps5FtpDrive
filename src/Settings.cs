@@ -10,7 +10,7 @@ namespace Ps5FtpDrive
 {
     internal sealed class Settings
     {
-        public string Ip = "192.168.100.113";
+        public string Ip = "192.168.1.100";
         public int FtpPort = 2121;
         public string Drive = "auto";      // "auto" ou "P:"
         public string RemotePath = "";     // "" = raiz; ex.: "data/homebrew"
