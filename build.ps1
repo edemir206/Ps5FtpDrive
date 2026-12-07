@@ -67,22 +67,31 @@ if (-not $csc) {
     exit 1
 }
 
-$sources = Get-ChildItem $src -Filter *.cs | ForEach-Object { '"' + $_.FullName + '"' }
+$sources = @(Get-ChildItem $src -Filter *.cs | ForEach-Object { $_.FullName })
 
 Write-Host "Compilando..." -ForegroundColor Cyan
-& $csc /nologo /target:winexe /optimize+ /platform:anycpu `
-    /win32icon:"$root\assets\app.ico" `
-    /win32manifest:"$root\assets\app.manifest" `
-    /resource:"$rcloneZip",rclone.zip `
-    /resource:"$winfspMsi",winfsp.msi `
-    /reference:System.dll `
-    /reference:System.Core.dll `
-    /reference:System.Drawing.dll `
-    /reference:System.Windows.Forms.dll `
-    /reference:System.IO.Compression.dll `
-    /reference:System.IO.Compression.FileSystem.dll `
-    /out:"$out" `
-    $sources
+
+# Argumentos sem aspas embutidas: PowerShell 5.1 e 7 tratam aspas em comandos
+# nativos de forma diferente (no 7 elas iriam literais para o csc).
+$cscArgs = @(
+    '/nologo'
+    '/target:winexe'
+    '/optimize+'
+    '/platform:anycpu'
+    "/win32icon:$root\assets\app.ico"
+    "/win32manifest:$root\assets\app.manifest"
+    "/resource:$rcloneZip,rclone.zip"
+    "/resource:$winfspMsi,winfsp.msi"
+    '/reference:System.dll'
+    '/reference:System.Core.dll'
+    '/reference:System.Drawing.dll'
+    '/reference:System.Windows.Forms.dll'
+    '/reference:System.IO.Compression.dll'
+    '/reference:System.IO.Compression.FileSystem.dll'
+    "/out:$out"
+)
+
+& $csc @cscArgs @sources
 
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) {
     Write-Host "[ERRO] falha na compilacao." -ForegroundColor Red
