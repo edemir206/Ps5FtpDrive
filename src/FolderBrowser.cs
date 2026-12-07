@@ -79,6 +79,7 @@ namespace Ps5FtpDrive
     {
         private readonly RemoteLister _lister;
         private readonly string _path;
+        private readonly bool _safe;
         private readonly ListBox _list;
         private readonly Label _lblPath;
         private readonly Button _btnOk;
@@ -87,8 +88,13 @@ namespace Ps5FtpDrive
 
         public string SelectedPath { get; private set; }
 
-        public FolderBrowser(string ip, int ftpPort, string startPath)
+        public FolderBrowser(string ip, int ftpPort, string startPath, bool safeMode)
         {
+            _safe = safeMode;
+
+            // nunca comeca dentro de uma pasta protegida
+            string blocked;
+            if (safeMode && Protection.IsProtected(startPath, out blocked)) startPath = "";
             _path = startPath ?? "";
             _lister = new RemoteLister(ip, ftpPort);
 
@@ -197,6 +203,15 @@ namespace Ps5FtpDrive
             try
             {
                 string[] dirs = _lister.ListDirs(path);
+                if (_safe && path.Length == 0)
+                {
+                    List<string> visible = new List<string>();
+                    foreach (string d in dirs)
+                    {
+                        if (!Protection.IsHiddenName(d)) visible.Add(d);
+                    }
+                    dirs = visible.ToArray();
+                }
 
                 _current = path;
                 SelectedPath = path;

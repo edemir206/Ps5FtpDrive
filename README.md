@@ -75,6 +75,7 @@ After the console returns, press `F5` in Explorer (or reopen the folder) to refr
 
 - **Folder on PS5** — `/` (root) or any subfolder: `data`, `data/homebrew`, `user`, `data/PS5LM`… The path is normalized (accepts `\` or `/`, with or without leading slash) and **checked on the console before mounting** — if it does not exist, the app warns instead of creating an empty drive. The volume label becomes `PS5 <folder>`.
 - **Drive** — "Automatic (first free)" or a specific letter.
+- **Hide system folders** — default on. Hides the folders that can brick the console (see *Careful* below) from the drive and blocks mounting them directly. Persisted as `safe_mode=` in `settings.ini`.
 - **Mount automatically when Windows starts** — writes an entry under `HKCU\...\Run` with `--autostart`. The app then mounts in the background at boot and stays in the tray.
 
 Settings and logs live in **`%APPDATA%\Ps5FtpDrive`**:
@@ -121,11 +122,11 @@ Nothing is installed or modified on the PS5.
 
 ## ⚠️ Careful
 
-The drive exposes the PS5 **root**. Do not write, rename or delete anything inside:
+The drive exposes the PS5 **root**. With **Hide system folders** on (the default), the dangerous ones do not even appear — they are excluded with rclone filters, and mounting one of them directly is refused with a warning:
 
-`system`, `system_data`, `system_ex`, `preinst`, `preinst2`, `update`, `app_temp*`, `app_tmp`, `mnt`, `devlog`, `devbin`, `original_*`
+`system`, `system_data`, `system_ex`, `system_tmp`, `preinst`, `preinst2`, `update`, `app_temp*`, `app_tmp`, `mnt`, `devlog`, `devbin`, `original_system_data`, `original_user`, `dev`, `host`, `host0`, `hostapp`
 
-That can brick the console. Work in `\data`, `\user` and the homebrew/game folders.
+If you really need to reach one of them (e.g. to inspect something), uncheck **Hide system folders** — and know that a wrong write there can brick the console. Work in `\data`, `\user` and the homebrew/game folders. The protection is a safety net for the UI, not a security boundary.
 
 ## Troubleshooting
 

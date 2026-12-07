@@ -16,6 +16,7 @@ namespace Ps5FtpDrive
         public string RemotePath = "";     // "" = raiz; ex.: "data/homebrew"
         public string Lang = "";           // "" = automatico (sistema); "en", "pt", "es"
         public bool AutoStart;             // montar ao iniciar o Windows
+        public bool SafeMode = true;       // esconder pastas do sistema
 
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string RunValue = "Ps5FtpDrive";
@@ -63,6 +64,7 @@ namespace Ps5FtpDrive
                             case "drive": s.Drive = v; break;
                             case "remote_path": s.RemotePath = v; break;
                             case "lang": s.Lang = v; break;
+                            case "safe_mode": s.SafeMode = (v != "0"); break;
                             case "autostart": s.AutoStart = (v == "1"); break;
                         }
                     }
@@ -85,6 +87,7 @@ namespace Ps5FtpDrive
             sb.AppendLine("remote_path=" + RemotePath);
             sb.AppendLine("lang=" + Lang);
             sb.AppendLine("autostart=" + (AutoStart ? "1" : "0"));
+            sb.AppendLine("safe_mode=" + (SafeMode ? "1" : "0"));
             File.WriteAllText(SettingsFile, sb.ToString(), Encoding.UTF8);
         }
 

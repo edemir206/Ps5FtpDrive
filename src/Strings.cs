@@ -72,6 +72,8 @@ namespace Ps5FtpDrive
         public abstract string OpenFolder { get; }
         public abstract string Details { get; }
         public abstract string AutoStartCheck { get; }
+        public abstract string SafeCheck { get; }
+        public abstract string SafeTip { get; }
 
         // --- status ---
         public abstract string Disconnected { get; }
@@ -139,6 +141,7 @@ namespace Ps5FtpDrive
         public abstract string ErrTimeoutDrive { get; }  // {0} unidade
         public abstract string ErrTimeoutList { get; }
         public abstract string ErrBadPath { get; }
+        public abstract string ErrProtected { get; }   // {0} = pasta
 
         // --- dependencias ---
         public abstract string DepExtractRclone { get; }
@@ -170,6 +173,8 @@ namespace Ps5FtpDrive
             public override string OpenFolder { get { return "Open folder"; } }
             public override string Details { get { return "Details"; } }
             public override string AutoStartCheck { get { return "Mount automatically when Windows starts"; } }
+            public override string SafeCheck { get { return "Hide system folders (recommended)"; } }
+            public override string SafeTip { get { return "Hides /system, /system_data, /preinst, /update and similar, so an accidental delete cannot brick the console."; } }
 
             public override string Disconnected { get { return "Disconnected"; } }
             public override string Mounting { get { return "Mounting..."; } }
@@ -230,6 +235,7 @@ namespace Ps5FtpDrive
             public override string ErrTimeoutDrive { get { return "Timed out waiting for drive {0}."; } }
             public override string ErrTimeoutList { get { return "Timed out reading the folder on the PS5."; } }
             public override string ErrBadPath { get { return "The path cannot contain '..'."; } }
+            public override string ErrProtected { get { return "The folder /{0} is protected (it can brick the console). Uncheck \"Hide system folders\" only if you really need to access it."; } }
 
             public override string DepExtractRclone { get { return "extracting rclone (built in)..."; } }
             public override string DepDownloadRclone { get { return "rclone is not built in; downloading..."; } }
@@ -261,6 +267,8 @@ namespace Ps5FtpDrive
             public override string OpenFolder { get { return "Abrir pasta"; } }
             public override string Details { get { return "Detalhes"; } }
             public override string AutoStartCheck { get { return "Montar automaticamente quando o Windows iniciar"; } }
+            public override string SafeCheck { get { return "Ocultar pastas do sistema (recomendado)"; } }
+            public override string SafeTip { get { return "Esconde /system, /system_data, /preinst, /update e similares, para que uma exclusão acidental não inutilize o console."; } }
 
             public override string Disconnected { get { return "Desconectado"; } }
             public override string Mounting { get { return "Montando..."; } }
@@ -321,6 +329,7 @@ namespace Ps5FtpDrive
             public override string ErrTimeoutDrive { get { return "Tempo esgotado esperando a unidade {0}."; } }
             public override string ErrTimeoutList { get { return "Tempo esgotado ao ler a pasta no PS5."; } }
             public override string ErrBadPath { get { return "O caminho não pode conter '..'."; } }
+            public override string ErrProtected { get { return "A pasta /{0} é protegida (pode inutilizar o console). Desmarque \"Ocultar pastas do sistema\" só se você realmente precisar acessá-la."; } }
 
             public override string DepExtractRclone { get { return "extraindo rclone (embutido)..."; } }
             public override string DepDownloadRclone { get { return "rclone não está embutido; baixando..."; } }
@@ -352,6 +361,8 @@ namespace Ps5FtpDrive
             public override string OpenFolder { get { return "Abrir carpeta"; } }
             public override string Details { get { return "Detalles"; } }
             public override string AutoStartCheck { get { return "Montar automáticamente al iniciar Windows"; } }
+            public override string SafeCheck { get { return "Ocultar carpetas del sistema (recomendado)"; } }
+            public override string SafeTip { get { return "Oculta /system, /system_data, /preinst, /update y similares, para que un borrado accidental no inutilice la consola."; } }
 
             public override string Disconnected { get { return "Desconectado"; } }
             public override string Mounting { get { return "Montando..."; } }
@@ -412,6 +423,7 @@ namespace Ps5FtpDrive
             public override string ErrTimeoutDrive { get { return "Se agotó el tiempo esperando la unidad {0}."; } }
             public override string ErrTimeoutList { get { return "Se agotó el tiempo leyendo la carpeta en el PS5."; } }
             public override string ErrBadPath { get { return "La ruta no puede contener '..'."; } }
+            public override string ErrProtected { get { return "La carpeta /{0} está protegida (puede inutilizar la consola). Desmarca \"Ocultar carpetas del sistema\" solo si realmente necesitas acceder a ella."; } }
 
             public override string DepExtractRclone { get { return "extrayendo rclone (incluido)..."; } }
             public override string DepDownloadRclone { get { return "rclone no está incluido; descargando..."; } }

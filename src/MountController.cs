@@ -84,7 +84,7 @@ namespace Ps5FtpDrive
         // ------------------------------------------------------------------
         // Monte
         // ------------------------------------------------------------------
-        public string Mount(string ip, int ftpPort, string drivePreference, string remotePath, Action<string> log)
+        public string Mount(string ip, int ftpPort, string drivePreference, string remotePath, bool safeMode, Action<string> log)
         {
             Unmount(log);
 
@@ -122,6 +122,14 @@ namespace Ps5FtpDrive
             string remote = "ps5:" + sub;
             string label = sub.Length == 0 ? "/" : "/" + sub;
 
+            // modo protegido: nao deixa montar uma pasta do sistema
+            string blocked;
+            if (safeMode && Protection.IsProtected(sub, out blocked))
+            {
+                Cleanup();
+                throw new Exception(string.Format(Strings.S.ErrProtected, blocked));
+            }
+
             // 6) a pasta existe?
             log(string.Format(Strings.S.LogCheckingPath, label));
             string listError;
@@ -134,7 +142,7 @@ namespace Ps5FtpDrive
 
             // 7) rclone mount
             _rcPort = FreePort();
-            _rclone = StartRclone(drive, remote, sub, log);
+            _rclone = StartRclone(drive, remote, sub, safeMode, log);
 
             // 7) espera ficar pronto
             Stopwatch sw = Stopwatch.StartNew();
@@ -160,7 +168,7 @@ namespace Ps5FtpDrive
             throw new Exception(string.Format(Strings.S.ErrTimeoutDrive, drive) + "\n\n" + tailTimeout);
         }
 
-        private Process StartRclone(string drive, string remote, string sub, Action<string> log)
+        private Process StartRclone(string drive, string remote, string sub, bool safeMode, Action<string> log)
         {
             string volName = "PS5";
             if (sub.Length > 0)
@@ -177,6 +185,9 @@ namespace Ps5FtpDrive
             args.Add("--network-mode");
             args.Add("--volname"); args.Add(volName);
             args.Add("--links");
+
+            // esconde as pastas de sistema quando montamos a raiz
+            if (safeMode && sub.Length == 0) Protection.AddExcludeArgs(args);
             args.Add("--vfs-cache-mode"); args.Add("writes");
             args.Add("--vfs-cache-max-age"); args.Add("2h");
             args.Add("--vfs-write-back"); args.Add("2s");

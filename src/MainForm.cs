@@ -36,6 +36,7 @@ namespace Ps5FtpDrive
         private GroupBox _grpDetails;
         private TextBox _log;
         private CheckBox _chkAuto;
+        private CheckBox _chkSafe;
         private NotifyIcon _tray;
         private ToolStripMenuItem _miOpen;
         private ToolStripMenuItem _miShow;
@@ -81,7 +82,7 @@ namespace Ps5FtpDrive
             SuspendLayout();
 
             Text = "Ps5FtpDrive";
-            ClientSize = new Size(548, 424);
+            ClientSize = new Size(548, 436);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -188,8 +189,13 @@ namespace Ps5FtpDrive
 
             _chkAuto = new CheckBox();
             _chkAuto.AutoSize = true;
-            _chkAuto.Location = new Point(16, 392);
+            _chkAuto.Location = new Point(16, 386);
             _chkAuto.CheckedChanged += delegate { OnAutoStartChanged(); };
+
+            _chkSafe = new CheckBox();
+            _chkSafe.AutoSize = true;
+            _chkSafe.Location = new Point(16, 410);
+            new ToolTip().SetToolTip(_chkSafe, Strings.S.SafeTip);
 
             Controls.Add(_lbIp);
             Controls.Add(_ip);
@@ -208,6 +214,7 @@ namespace Ps5FtpDrive
             Controls.Add(_status);
             Controls.Add(_grpDetails);
             Controls.Add(_chkAuto);
+            Controls.Add(_chkSafe);
 
             _tray = new NotifyIcon();
             _tray.Text = "Ps5FtpDrive";
@@ -281,6 +288,12 @@ namespace Ps5FtpDrive
             else _lang.SelectedIndex = 0;
 
             if (_settings.AutoStart) _chkAuto.Checked = true;
+            _chkSafe.Checked = _settings.SafeMode;
+            _chkSafe.CheckedChanged += delegate
+            {
+                _settings.SafeMode = _chkSafe.Checked;
+                _settings.Save();
+            };
 
             _lang.SelectedIndexChanged += delegate { OnLanguageChanged(); };
         }
@@ -302,6 +315,7 @@ namespace Ps5FtpDrive
                 _lnkOpen.Text = Strings.S.OpenFolder;
                 _grpDetails.Text = Strings.S.Details;
                 _chkAuto.Text = Strings.S.AutoStartCheck;
+                _chkSafe.Text = Strings.S.SafeCheck;
 
                 _miOpen.Text = Strings.S.TrayOpen;
                 _miShow.Text = Strings.S.TrayShow;
@@ -338,6 +352,7 @@ namespace Ps5FtpDrive
             _path.Enabled = editable;
             _btnBrowse.Enabled = editable;
             _drive.Enabled = editable;
+            _chkSafe.Enabled = editable;
             _btnUnmount.Enabled = mounted && !busy;
             _lnkOpen.Enabled = mounted;
         }
@@ -453,7 +468,7 @@ namespace Ps5FtpDrive
             Cursor = Cursors.WaitCursor;
             try
             {
-                using (FolderBrowser fb = new FolderBrowser(ip, (int)_port.Value, CurrentRemotePath()))
+                using (FolderBrowser fb = new FolderBrowser(ip, (int)_port.Value, CurrentRemotePath(), _settings.SafeMode))
                 {
                     Cursor = Cursors.Default;
                     if (fb.ShowDialog(this) == DialogResult.OK)
@@ -522,7 +537,7 @@ namespace Ps5FtpDrive
                 string drive = null;
                 try
                 {
-                    drive = _mount.Mount(ip, port, drivePref, remotePath, LogThreadSafe);
+                    drive = _mount.Mount(ip, port, drivePref, remotePath, _settings.SafeMode, LogThreadSafe);
                 }
                 catch (Exception ex)
                 {

@@ -75,6 +75,7 @@ Cuando la consola vuelve, un `F5` en el Explorador (o reabrir la carpeta) actual
 
 - **Carpeta en el PS5** — `/` (raíz) o cualquier subcarpeta: `data`, `data/homebrew`, `user`, `data/PS5LM`… La ruta se normaliza (acepta `\` o `/`, con o sin barra inicial) y **se comprueba en la consola antes de montar** — si no existe, la app avisa en vez de crear una unidad vacía. El nombre del volumen pasa a `PS5 <carpeta>`.
 - **Unidad** — "Automática (primera libre)" o una letra concreta.
+- **Ocultar carpetas del sistema** — activado por defecto. Oculta las carpetas que pueden inutilizar la consola (ver *Cuidado* abajo) y bloquea montarlas directamente. Se guarda como `safe_mode=` en `settings.ini`.
 - **Montar automáticamente al iniciar Windows** — crea una entrada en `HKCU\...\Run` con `--autostart`. Al encender el PC, la app monta en segundo plano y queda en la bandeja.
 
 Ajustes y registros en **`%APPDATA%\Ps5FtpDrive`**:
@@ -121,11 +122,11 @@ No se instala ni se modifica nada en el PS5.
 
 ## ⚠️ Cuidado
 
-La unidad expone la **raíz** del PS5. No escribas, renombres ni borres nada en:
+La unidad expone la **raíz** del PS5. Con **Ocultar carpetas del sistema** activado (por defecto), las carpetas peligrosas ni aparecen — se filtran con `--exclude` de rclone, y montar una de ellas directamente se rechaza con un aviso:
 
-`system`, `system_data`, `system_ex`, `preinst`, `preinst2`, `update`, `app_temp*`, `app_tmp`, `mnt`, `devlog`, `devbin`, `original_*`
+`system`, `system_data`, `system_ex`, `system_tmp`, `preinst`, `preinst2`, `update`, `app_temp*`, `app_tmp`, `mnt`, `devlog`, `devbin`, `original_system_data`, `original_user`, `dev`, `host`, `host0`, `hostapp`
 
-Eso puede inutilizar la consola. Trabaja en `\data`, `\user` y en las carpetas de homebrew/juegos.
+Si de verdad necesitas acceder a alguna (para inspeccionar algo), desmarca **Ocultar carpetas del sistema** — sabiendo que una escritura equivocada ahí puede inutilizar la consola. Trabaja en `\data`, `\user` y en las carpetas de homebrew/juegos. La protección es una red de seguridad de la interfaz, no una barrera de seguridad.
 
 ## Problemas
 

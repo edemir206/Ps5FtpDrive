@@ -36,6 +36,15 @@ namespace Ps5FtpDrive
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e)
+                {
+                    CrashLog("UI", e.Exception);
+                };
+                AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+                {
+                    CrashLog("AppDomain", e.ExceptionObject as Exception);
+                };
 
                 Settings settings = Settings.Load();
                 if (!string.IsNullOrEmpty(ipArg)) settings.Ip = ipArg;
@@ -104,6 +113,21 @@ namespace Ps5FtpDrive
                 {
                     ev.Set();
                 }
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>Registra qualquer excecao nao tratada (diagnostico de crash).</summary>
+        private static void CrashLog(string source, Exception ex)
+        {
+            try
+            {
+                string file = System.IO.Path.Combine(Settings.Dir, "crash.log");
+                System.IO.File.AppendAllText(file,
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + source + "] " +
+                    (ex == null ? "(sem exception)" : ex.ToString()) + Environment.NewLine + new string('-', 60) + Environment.NewLine);
             }
             catch
             {

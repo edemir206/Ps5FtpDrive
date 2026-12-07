@@ -75,6 +75,7 @@ Depois que o console volta, um `F5` no Explorer (ou reabrir a pasta) atualiza a 
 
 - **Pasta no PS5** — `/` (raiz) ou qualquer subpasta: `data`, `data/homebrew`, `user`, `data/PS5LM`… O caminho é normalizado (aceita `\` ou `/`, com ou sem barra no início) e **verificado no console antes de montar** — se não existir, o app avisa em vez de criar uma unidade vazia. O nome do volume vira `PS5 <pasta>`.
 - **Unidade** — "Automática (primeira livre)" ou uma letra específica.
+- **Ocultar pastas do sistema** — ligado por padrão. Esconde as pastas que podem inutilizar o console (veja *Cuidado* abaixo) e impede montá-las diretamente. Fica salvo como `safe_mode=` no `settings.ini`.
 - **Montar automaticamente quando o Windows iniciar** — cria uma entrada em `HKCU\...\Run` com `--autostart`. Ao ligar o PC, o app monta em segundo plano e fica só na bandeja.
 
 Configurações e logs ficam em **`%APPDATA%\Ps5FtpDrive`**:
@@ -121,11 +122,11 @@ Nada é instalado ou modificado no PS5.
 
 ## ⚠️ Cuidado
 
-A unidade expõe a **raiz** do PS5. Não escreva, renomeie nem apague nada em:
+A unidade expõe a **raiz** do PS5. Com **Ocultar pastas do sistema** ligado (padrão), as pastas perigosas nem aparecem — são filtradas com `--exclude` do rclone, e tentar montar uma delas diretamente é recusado com aviso:
 
-`system`, `system_data`, `system_ex`, `preinst`, `preinst2`, `update`, `app_temp*`, `app_tmp`, `mnt`, `devlog`, `devbin`, `original_*`
+`system`, `system_data`, `system_ex`, `system_tmp`, `preinst`, `preinst2`, `update`, `app_temp*`, `app_tmp`, `mnt`, `devlog`, `devbin`, `original_system_data`, `original_user`, `dev`, `host`, `host0`, `hostapp`
 
-Isso pode inutilizar o console. Trabalhe em `\data`, `\user` e nas pastas de homebrew/jogos.
+Se você realmente precisar acessar alguma (para inspecionar algo), desmarque **Ocultar pastas do sistema** — sabendo que uma escrita errada ali pode inutilizar o console. Trabalhe em `\data`, `\user` e nas pastas de homebrew/jogos. A proteção é uma rede de segurança da interface, não uma barreira de segurança.
 
 ## Solução de problemas
 
